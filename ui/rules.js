@@ -75,8 +75,15 @@
     }
     const topics = kind === 'video' ? splitTags(v.tags || d.videoTags) : bodyTopics(body)
     topicIssues(rule, topics, out)
+    if (kind === 'video' && ['douyin', 'xhs'].includes(platform)) {
+      for (const video of d.videos || []) {
+        const check = video.preflight
+        if (check && ['needs-faststart', 'unknown', 'fragmented'].includes(check.status))
+          out.push(['warn', '视频', String(video.name || '视频') + '：' + check.message])
+      }
+    }
     if (kind !== 'video') {
-      const images = d.images || []
+      const images = d.platformImages?.[platform] ?? d.images ?? []
       if (rule.needImage && !images.length) out.push([rule.needImage, '配图', '图文需要至少 1 张配图'])
       if (rule.images && images.length > rule.images) out.push(['error', '配图', '配图 ' + images.length + ' 张，上限 ' + rule.images + ' 张'])
       const gifs = images.filter((i) => ext(i.mime, i.name) === 'gif').length

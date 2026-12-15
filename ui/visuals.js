@@ -1,9 +1,28 @@
 'use strict'
 const sessionOf = (a) => data.sessions?.find((s) => s.accountId === a.id)
-const nickname = (a) => sessionOf(a)?.name || a.name
+const nickname = (a) => {
+  const name=sessionOf(a)?.name
+  if(a.platform!=='youtube')return name || a.name
+  return [name,a.name].find(n=>n && n!==a.identity) || 'YouTube 频道'
+}
+function accountRailInfo(a,status='') {
+  if(a.platform!=='youtube')return status||platforms[a.platform]
+  const handle=sessionOf(a)?.handle
+  return ['YouTube',handle?.startsWith('@')?handle:'',status].filter(Boolean).join(' · ')
+}
+const accountTags = a => [...new Set([a?.groupName, ...(a?.tags || [])].filter(Boolean))]
+const parseAccountTags = value => [...new Set(value.split(/[,，、;；\n]/).map(t => t.trim()).filter(Boolean))]
+function accountTagsField(id, a) {
+  return '<label class="form-row">管理标签<input id="' + id + '" value="' + escape(accountTags(a).join('，')) + '" autocomplete="off" placeholder="主号，副号，品牌号" aria-describedby="' + id + '-hint"></label><p class="hint" id="' + id + '-hint">用逗号分隔，最多 8 个，每个不超过 20 字。国内外分类由平台自动确定。</p>'
+}
+function accountTagBadges(a) {
+  const tags = accountTags(a)
+  return tags.length ? '<span class="account-tag-list" title="' + escape(tags.join(' · ')) + '">' + tags.slice(0, 2).map(t => '<span class="account-tag">' + escape(t) + '</span>').join('') + (tags.length > 2 ? '<span class="account-tag">+' + (tags.length - 2) + '</span>' : '') + '</span>' : ''
+}
 function visibleHandle(a) {
   const s = sessionOf(a),
     handle = s?.handle || a.identity
+  if(a.platform==='youtube' && handle===a.identity)return ''
   return a.platform === 'channels' && s?.uid === handle && handle.length > 32 ? '' : handle
 }
 function portrait(a) {
@@ -32,11 +51,10 @@ function sectionHead(label, action = '') {
 }
 function renderHome() {
   renderPersonalHome()
+  if(screen==='home')dailyDesk.render()
 }
 function pendingSection(ids) {
-  const tasks = data.jobs.filter(
-    (j) => ids.has(j.accountId) && (groups.pending.includes(j.status) || groups.attention.includes(j.status))
-  )
+  const tasks = dailyDesk.tasks(ids).filter(j=>!dailyDesk.historical(j))
   if (!tasks.length) return ''
   return (
     '<section class="panel report-panel">' +
@@ -264,7 +282,7 @@ function placeTab() {
     const host = $('official-pane')
     const r = host?.getBoundingClientRect()
     let rect = null
-    if (screen === 'accounts' && !dialog.open && r && r.bottom > r.top) {
+    if (screen === 'accounts' && !dialog.open && !$('background-popover').matches(':popover-open') && r && r.bottom > r.top) {
       const x = Math.max(0, Math.ceil(r.left)),
         y = Math.max(0, Math.ceil(r.top))
       const w = Math.min(innerWidth, Math.floor(r.right)) - x,
@@ -292,13 +310,13 @@ new MutationObserver(placeTab).observe(document.getElementById('dialog'), {
 })
 function renderAccounts() {
   const active = data.accounts.filter((a) => a.archived !== 1)
-  const group = $('account-group').value,
+  const group = active.some(a => accountTags(a).includes($('account-group').value)) ? $('account-group').value : '',
     p = $('account-platform').value
   const query = $('account-search').value.trim().toLowerCase()
   $('account-group').innerHTML = selectOptions(
-    [...new Set(active.map((a) => a.groupName).filter(Boolean))].sort().map((g) => [g, g]),
+    [...new Set(active.flatMap(accountTags))].sort().map((g) => [g, g]),
     group,
-    '全部分组'
+    '全部标签'
   )
   $('account-platform').innerHTML = selectOptions(
     [...new Set(active.map((a) => a.platform))].map((k) => [k, platforms[k]]),
@@ -307,9 +325,9 @@ function renderAccounts() {
   )
   const matches = active.filter(
     (a) =>
-      (!group || group === a.groupName) &&
+      (!group || accountTags(a).includes(group)) &&
       (!p || p === a.platform) &&
-      [a.name, nickname(a), a.identity, a.groupName, platforms[a.platform]]
+      [a.name, nickname(a), a.identity, ...accountTags(a), platforms[a.platform]]
         .join(' ')
         .toLowerCase()
         .includes(query)
@@ -347,16 +365,16 @@ function renderAccounts() {
     tabMode = 'info'
   }
   const a = matches.find((a) => a.id === selectedAccount)
-  const byGroup = Map.groupBy(matches, (a) => a.groupName || '')
+  const byGroup = ['domestic', 'overseas'].map(region => [region, matches.filter(a => catalog[a.platform]?.region === region)])
   list.innerHTML =
     '<div class="rail-label">账号 <b>' +
     matches.length +
     '</b></div>' +
-    ([...byGroup]
+    (byGroup.filter(([, accounts]) => accounts.length)
       .map(
-        ([name, accounts]) =>
-          (name ? '<div class="list-group">' + escape(name) + '</div>' : '') +
-          accounts
+        ([region, accounts]) =>
+          '<section class="account-region" data-region="' + region + '" aria-label="' + (region === 'domestic' ? '国内平台' : '国外平台') + '"><h3 class="account-region-title">' + icon(region === 'domestic' ? 'map-pin' : 'globe') + '<span>' + (region === 'domestic' ? '国内平台' : '国外平台') + '</span><b>' + accounts.length + '</b></h3>' +
+          [...Map.groupBy(accounts, a => a.platform).values()].flat()
             .map(
               (a) =>
                 '<div class="pick-shell"><button class="row account-pick ' +
@@ -369,13 +387,13 @@ function renderAccounts() {
                 escape(nickname(a)) +
                 '</b><small>' +
                 (a.id === selectedAccount && tabMode === 'web'
-                  ? '<span id="tab-identity">' + escape(dockIdentity.get(a.id) || platforms[a.platform]) + '</span>'
-                  : escape(platforms[a.platform])) +
-                '</small></span></button>' +
-                (a.id === selectedAccount ? '<button class="pick-tools" data-desk="account-tools" title="账号工具" aria-label="账号工具">⋯</button>' : '') +
+                  ? '<span id="tab-identity">' + escape(accountRailInfo(a,dockIdentity.get(a.id))) + '</span>'
+                  : escape(accountRailInfo(a))) +
+                '<span data-health-id="' + escape(a.id) + '">' + accountHealthBadge(a.id) + '</span></small>' + accountTagBadges(a) + '</span></button>' +
+                '<button class="pick-tools" data-action="account-meta" data-id="' + escape(a.id) + '" title="管理账号与标签" aria-label="管理 ' + escape(nickname(a)) + ' 的标签">⋯</button>' +
                 '</div>'
             )
-            .join('')
+            .join('') + '</section>'
       )
       .join('') || '<p class="empty">没有匹配账号</p>')
   if (!a) {
@@ -401,7 +419,7 @@ function renderAccounts() {
         .filter(Boolean)
         .join(' · ')
     ) +
-    '</small></div>' +
+    '</small>' + accountTagBadges(a) + '</div>' +
     '<button class="edit-name" data-action="account-meta" data-id="' +
     a.id +
     '">' +
@@ -508,7 +526,8 @@ async function visualAction(action, id) {
 document.addEventListener('DOMContentLoaded', () => {
   api.onTabIdentity((id, label) => {
     dockIdentity.set(id, label)
-    if (selectedAccount === id && $('tab-identity')) $('tab-identity').textContent = label
+    const account=data.accounts.find(a=>a.id===id)
+    if (account && selectedAccount === id && $('tab-identity')) $('tab-identity').textContent = accountRailInfo(account,label)
   })
   api.onTabError((id, code) => {
     dockErrors.set(id, code)

@@ -4,6 +4,7 @@ const path = require('node:path')
 const { createHash, randomUUID } = require('node:crypto')
 const { Transform } = require('node:stream')
 const { pipeline } = require('node:stream/promises')
+const { checkVideo } = require('./video-preflight.cjs')
 async function matches(file, id) {
   if (!fs.existsSync(file)) return false
   const hash = createHash('sha256')
@@ -46,12 +47,24 @@ async function importVideos(store, root, files) {
       store.db
         .prepare('INSERT OR IGNORE INTO videos(id,name,filename,size) VALUES(?,?,?,?)')
         .run(id, path.basename(file), filename, size)
+      await checkVideo(store.db, id, dest)
       imported.push(id)
     } finally {
       await fsp.rm(tmp, { force: true })
     }
   }
   return [...new Set(imported)]
+}
+async function checkStoredVideos(store, root, ids) {
+  if (!Array.isArray(ids) || ids.length > 32 || ids.some(id => typeof id !== 'string' || !/^[a-f0-9]{64}$/.test(id)))
+    throw Error('视频预检参数无效')
+  const rows = []
+  for (const id of new Set(ids)) {
+    const video = store.db.prepare('SELECT filename FROM videos WHERE id=?').get(id)
+    if (!video) throw Error('视频不存在，请重新导入')
+    rows.push({ id, preflight: await checkVideo(store.db, id, path.join(root, video.filename)) })
+  }
+  return rows
 }
 async function verifiedVideo(store, root, id) {
   const row = store.db.prepare('SELECT filename,size FROM videos WHERE id=?').get(id)
@@ -68,6 +81,7 @@ async function attachMedia(win, account, job, files) {
   const expected = new URL(editorUrl(account, job.videoId ? 'video' : 'article')),
     wc = win.webContents
   const valid = () => {
+    if(account.platform==='instagram'&&job.videoId)return require('./instagram-editor.cjs').reelRoute(wc.getURL(),false)
     const u = new URL(wc.getURL())
     return (
       u.origin === expected.origin &&
@@ -88,12 +102,12 @@ async function attachMedia(win, account, job, files) {
     const inputSelector =
       account.platform === 'bilibili' && job.videoId
         ? '.bcc-upload-wrapper input[type=file]'
-        : 'input[type=file]'
+        : account.platform === 'youtube' && job.videoId ? 'input[type=file][name=Filedata]' : 'input[type=file]'
     const { editorExpression } = require('./video-editor-dom.cjs')
     const result = await dbg.sendCommand('Runtime.evaluate', {expression:editorExpression(
       account.platform, wc.getURL(), (root, selector, pattern, count) => {
         const re = new RegExp(pattern,'i')
-        const nodes = [...root.querySelectorAll(selector)].filter(n => !n.disabled && re.test(n.accept))
+        const nodes = [...root.querySelectorAll(selector)].filter(n => !n.disabled && (re.test(n.accept) || n.name === 'Filedata' && n.matches(selector) && selector.includes('Filedata')))
         return nodes.length === 1 && !nodes[0].files.length && (count === 1 || nodes[0].multiple) ? nodes[0] : null
       }, inputSelector, pattern, files.length)})
     const objectId = result.result.objectId
@@ -105,4 +119,4 @@ async function attachMedia(win, account, job, files) {
     if (owns && dbg.isAttached()) dbg.detach()
   }
 }
-module.exports = { importVideos, videoPath, verifiedVideo, attachMedia, matches }
+module.exports = { importVideos, videoPath, verifiedVideo, attachMedia, matches, checkStoredVideos }

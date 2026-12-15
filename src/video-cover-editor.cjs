@@ -1,4 +1,5 @@
 const path = require('node:path')
+const {randomUUID} = require('node:crypto')
 const {editorExpression} = require('./video-editor-dom.cjs')
 
 // Runs inside the official new-post editor. All confirmation clicks are scoped
@@ -27,13 +28,51 @@ function coverDom(root, platform, action, key, state) {
   const crop = dialogs.find(n => /^(裁剪封面图|裁剪封面|Crop cover)$/i.test(
     n.querySelector('h2,h3,[role=heading],.weui-desktop-dialog__title')?.textContent.trim() || words(n).split('\n')[0]))
   const dialog = crop || leaf(dialogs)
-  const slotSelector = key === 'wide' ? '.horizon-cover-wrap,.horizontal-cover-wrap' : '.vertical-cover-wrap'
-  const entry = platform === 'channels' ? unique(all(root,slotSelector).filter(visible)) : null
+  const slotSelector = key === 'wide' ? '.horizon-cover-wrap,.horizontal-cover-wrap,.wide-cover,.cover-wide' : '.vertical-cover-wrap,.portrait-cover,.cover-portrait'
+  const entry = leaf(all(root,slotSelector).filter(visible))
   const tabs = dialog ? all(dialog,'button,[role=tab],span,div').filter(n => visible(n) && /^设置[横竖]封面$/.test(words(n))) : []
-  const preview = entry ? [...all(entry,'img').map(i => i.currentSrc || i.src), ...all(entry,'[style]').map(n => n.style.backgroundImage)].filter(Boolean).join('|') : ''
+  const generic = platform === 'instagram' ? '[data-fatio-reel-cover]' : platform === 'youtube' ? 'ytcp-video-thumbnail-editor' : platform === 'bilibili' ? '.cover-module-main,.cover-preview' :
+    platform === 'xhs' ? '.upload-cover,.cover-plugin-preview .default.pointer,.cover .default,.cover-preview' :
+    platform === 'tiktok' ? '[data-e2e*=cover],.cover-preview,.cover-container' : '.cover-preview,.cover-setting'
+  const candidates = all(root,generic).filter(visible)
+  const previewScope = leaf(candidates.filter(n=>n.matches('img') || n.querySelector('img') || getComputedStyle(n).backgroundImage!=='none')) || leaf(candidates)
+  const marked = state.scopeId && root.querySelector('[data-fatio-cover="'+state.scopeId+'"]')
+  const scope = marked || entry || (state.generic ? previewScope : null)
+  const previewOf = target => {
+    if(!target || !visible(target)) return ''
+    const images=[...(target.matches?.('img')?[target]:[]),...all(target,'img')]
+      .filter(i=>visible(i) && i.complete && i.naturalWidth>0).map(i=>i.currentSrc || i.src)
+    const backgrounds=[target,...all(target,'[style]')].filter(visible).map(n=>{
+      const value=getComputedStyle(n).backgroundImage
+      const url=/^url\(["']?(.*?)["']?\)$/.exec(value)?.[1]
+      if(!url) return ''
+      if(n.__fatioCoverBackground?.value!==value){
+        const img=new Image();img.src=url;n.__fatioCoverBackground={value,img}
+      }
+      const img=n.__fatioCoverBackground.img
+      return img.complete && img.naturalWidth>0 ? value : ''
+    })
+    return [...images,...backgrounds].filter(Boolean).sort().join('|')
+  }
+  const mark = target => { if(target && target!==root && target!==dialog && state.scopeId) target.setAttribute('data-fatio-cover',state.scopeId) }
+  const preview = previewOf(scope)
+  const selected = n => {
+    for(const attr of ['aria-selected','aria-checked']) if(n.hasAttribute(attr)) return n.getAttribute(attr)==='true'
+    const cls=String(n.className)
+    return !/unselected|unchecked|inactive|not[-_](?:active|selected|checked)/i.test(cls) && /(?:^|[-_\s])(active|selected|checked)(?:$|[-_\s])/.test(cls)
+  }
+  const active = tabs.filter(selected)
+  const selectedSlot = active.length===1 ? (/横/.test(words(active[0]))?'wide':'portrait') : null
+  const ratio = dialog && platform==='xhs' ? controls(dialog,/^3\s*[:：/]\s*4$/) : null
+  const ratioSelected = ratio && selected(ratio)
   if (action === 'status') {
     if (dialogs.length && !dialog) return '等待封面弹窗'
     if (dialog) {
+      if(state.readOnly) return {waiting:'封面弹窗仍未关闭'}
+      const owned=root.querySelector('[data-fatio-cover-dialog="'+state.scopeId+'"]')
+      if(dialog!==owned && !(crop && owned && visible(owned))) return {conflict:'封面弹窗已改变，请核对当前图片'}
+      if(tabs.length && selectedSlot && selectedSlot!==key) return {conflict:'封面横竖槽位已改变，请在平台核对'}
+      if(ratio && !ratioSelected) return {conflict:'平台未保持3:4封面裁剪比例，请核对'}
       if (all(dialog,'.uploading-status,.uploading-wrap,[aria-busy=true]').some(visible)) return '等待平台处理封面'
       const confirm = controls(dialog,/^(确定|确认|完成|保存|应用|Done|Save|Confirm)$/i)
       if (confirm && !confirm.closest('[class*="button-disabled"],[aria-disabled=true],button:disabled') && Date.now() - (state.lastClick || 0) > 1500) {
@@ -41,8 +80,9 @@ function coverDom(root, platform, action, key, state) {
       }
       return '等待平台处理封面'
     }
-    if (state.preview !== null) return preview && preview !== state.preview ? 'done' : '等待平台更新封面预览'
-    return state.confirmed ? 'done' : '封面弹窗已关闭，等待确认结果'
+    const selected=scope && all(scope,'input[type=file]').find(n=>n.files.length)
+    if(selected && selected.files[0].name!==state.filename) return {conflict:'封面已被更换，请在平台核对'}
+    return preview && preview!==state.preview ? {preview} : {waiting:'已选入封面，尚未读到新的平台预览'}
   }
   const markedScope = dialog || root
   const inputs = all(markedScope,'input[type=file]').filter(n => {
@@ -66,22 +106,34 @@ function coverDom(root, platform, action, key, state) {
     if (dialog) labels.push(dialog.getAttribute('aria-label'),dialog.querySelector('h2,h3,.weui-desktop-dialog__title')?.innerText)
     if (dialog && inputs.length === 1) labels.push('cover')
     const label = labels.join(' ')
-    if (!/cover|poster|封面|个人主页卡片|分享卡片/i.test(label)) continue
+    if (!/thumbnail|cover|poster|封面|缩略图|个人主页卡片|分享卡片/i.test(label)) continue
     const wide = /横|宽屏|landscape|horizontal|wide|分享卡片|(?:16\s*[:：/]\s*(9|10)|4\s*[:：/]\s*3)/i.test(label)
     const portrait = /竖|纵|portrait|vertical|个人主页卡片|[39]\s*[:：/]\s*(?:4|16)/i.test(label)
     if (wide && portrait) continue
     const direction = wide ? 'wide' : portrait ? 'portrait' : null
     const scoped = dialog && state.opened && (entry || tabs.length)
     if (direction ? direction !== key : !scoped && !state.generic) continue
-    matches.push({n,generic:!direction && !scoped})
+    matches.push({n,generic:!direction && !scoped,direction})
   }
   const match = matches.length === 1 ? matches[0] : null
-  if (action === 'input') return match?.n || null
+  if (action === 'input') return match && (!tabs.length || match.direction || selectedSlot===key) && (!ratio || ratioSelected) ? match.n : null
   if (tabs.length && !state.tab) {
     const tab = controls(dialog,key === 'wide' ? /^设置横封面$/ : /^设置竖封面$/)
     if (tab) return activate(tab,{tab:true,opened:true})
   }
-  if (match) return {input:true,generic:match.generic,dialog:!!dialog,preview:entry ? preview : null}
+  if(tabs.length && match && !match.direction && selectedSlot!==key) return {slotUnconfirmed:true}
+  if(ratio && !ratioSelected) {
+    if(!state.ratio) return activate(ratio,{ratio:true})
+    return {ratioUnconfirmed:true}
+  }
+  if (match) {
+    if(dialog && state.scopeId) dialog.setAttribute('data-fatio-cover-dialog',state.scopeId)
+    const local=!dialog && match.n.closest('label,[class*=cover],[class*=poster]')
+    const target=scope || local
+    if(local && all(local,'input[type=file]').length===1) mark(local)
+    else mark(scope)
+    return {input:true,generic:match.generic,dialog:!!dialog,preview:previewOf(target)}
+  }
   if (dialog) {
     if (!state.local) {
       const local = controls(dialog,/^(上传封面|本地上传|自定义封面|上传图片|Upload cover|Upload photo)$/i)
@@ -96,71 +148,90 @@ function coverDom(root, platform, action, key, state) {
   if (state.opened) return {}
   if (entry?.querySelector('.loading-wrap')) return {}
   let button = entry
-  if (!button && platform === 'channels' && key === 'wide' && all(root,'.vertical-cover-wrap').some(visible)) return {unused:true}
+  if (!button && platform === 'channels' && key === 'wide' && all(root,'.vertical-cover-wrap').some(visible)) return {unsupported:true}
   if (!button && platform === 'kuaishou') {
     const label = unique(all(root,'span').filter(n => visible(n) && words(n) === '封面设置'))
     button = label?.parentElement?.nextElementSibling?.querySelector('div') || null
   }
   if (!button && platform === 'xhs') button = unique(all(root,'.upload-cover,.cover-plugin-preview .default.pointer').filter(visible))
+  if (!button && platform === 'bilibili') button=leaf(all(root,'.cover-module-main .cover-empty,.cover-module-main .cover-preview').filter(visible))
   if (!button) button = controls(root,/^(设置封面|编辑封面|选择封面|修改封面|编辑视频封面|更换封面|Edit cover)$/i)
   if (!button && platform === 'douyin') button = leaf(all(root,'[class*="cover-"]').filter(n =>
     visible(n) && n.querySelector('img') && !n.closest('label,button[type=submit]') && getComputedStyle(n).cursor === 'pointer'))
-  if (button) return activate(button,{opened:true})
+  if (button) { mark(scope || button.closest('[class*=cover],[class*=poster]'));return activate(button,{opened:true}) }
   return {}
 }
 
-async function advanceCover(wc, href, platform, key, file, state) {
-  const expression = action => editorExpression(platform, href, coverDom, platform, action, key, state)
+async function advanceCover(wc, href, platform, key, file, state, options = {}) {
+  if(options.valid && !options.valid()) throw Error('任务或页面已改变，封面未继续上传')
+  state.scopeId ||= randomUUID()
+  state.filename ||= path.basename(file)
+  state.documentTime ??= options.documentTime ?? await wc.executeJavaScript('performance.timeOrigin')
+  state.readOnly=!!options.readOnly
+  const evaluate=script=>options.runScript?options.runScript(script):wc.executeJavaScript(script,true)
+  const command=(method,args)=>options.runCommand?options.runCommand(method,args):wc.debugger.sendCommand(method,args)
+  const expression = action => 'performance.timeOrigin === '+JSON.stringify(state.documentTime)+' ? ('+
+    editorExpression(platform, href, coverDom, platform, action, key, state)+') : null'
   const interact = async action => {
-    const step = await wc.executeJavaScript(expression(action),true)
+    const step = await evaluate(expression(action))
+    if(step===null) throw Error('投稿页已改变，请核对封面；不会自动重选')
     if (!step?.point || wc.getURL() !== href) return step?.point ? null : step
     const dbg = wc.debugger, owns = !dbg.isAttached()
     if (owns) dbg.attach('1.3')
     try {
       for (const type of ['mousePressed','mouseReleased']) {
         if (wc.getURL() !== href) return null
-        await dbg.sendCommand('Input.dispatchMouseEvent',{type,...step.point,button:'left',clickCount:1})
+        if(options.valid && !options.valid()) throw Error('任务状态已改变')
+        await command('Input.dispatchMouseEvent',{type,...step.point,button:'left',clickCount:1})
       }
       return step.result
     } finally { if (owns && dbg.isAttached()) dbg.detach() }
   }
-  if (state.sent) {
+  if (state.sent || options.readOnly) {
     const status = await interact('status')
-    if (status?.startsWith('正在确认封面')) state.lastClick = Date.now()
+    if (typeof status==='string' && status.startsWith('正在确认封面')) state.lastClick = Date.now()
     if (status === '正在确认封面') state.confirmed = true
-    if (status === 'done') state.done = true
-    return status
+    if(status?.conflict) {state.done=false;state.unverified=true;throw Error(status.conflict)}
+    if(status?.preview) {
+      if(state.done && status.preview!==state.confirmedPreview) {
+        state.done=false;state.unverified=true;throw Error('封面预览已改变，请核对当前图片')
+      }
+      if(state.observedPreview===status.preview && Date.now()-(state.observedAt || 0)>=250) {
+        state.done=true;state.confirmedPreview=status.preview
+        return 'done'
+      }
+      if(state.observedPreview!==status.preview) {state.observedPreview=status.preview;state.observedAt=Date.now()}
+    } else if(state.done) {state.done=false;state.unverified=true;throw Error('封面预览无法再次确认，请在平台核对')}
+    return typeof status==='string'?status:status?.waiting || '等待平台封面预览稳定'
   }
   const step = await interact('prepare')
   if (!step || wc.getURL() !== href) return
-  if (step.unused) { state.unused = true; state.done = true; return }
-  for (const flag of ['opened','tab','local']) if (step[flag]) state[flag] = true
+  if (step.unsupported) throw Error('当前页面未识别横版封面槽位，请在平台核对')
+  for (const flag of ['opened','tab','local','ratio']) if (step[flag]) state[flag] = true
+  if(step.slotUnconfirmed || step.ratioUnconfirmed) throw Error('平台未确认封面槽位或裁剪比例，请在后台核对')
   if (!step.input) return
   const dbg = wc.debugger, owns = !dbg.isAttached()
   if (owns) dbg.attach('1.3')
   let objectId
   try {
-    objectId = (await dbg.sendCommand('Runtime.evaluate',{expression:expression('input')})).result.objectId
+    objectId = (await command('Runtime.evaluate',{expression:expression('input')})).result.objectId
     if (!objectId || wc.getURL() !== href) return
-    const names = async () => (await dbg.sendCommand('Runtime.callFunctionOn',{objectId,
+    const names = async () => (await command('Runtime.callFunctionOn',{objectId,
       functionDeclaration:'function(){return this.isConnected ? Array.from(this.files, f=>f.name) : null}',returnByValue:true})).result.value
     const before = await names()
     if (!before) return
     if (before.length && (!state.recheck || before[0] !== path.basename(file))) throw Error('封面栏已有人选入图片，请在平台核对')
     if (wc.getURL() !== href) return
-    if (!before.length) await dbg.sendCommand('DOM.setFileInputFiles',{objectId,files:[file]})
     state.sent = true
-    state.single = step.generic
+    state.single = step.generic && state.allowSingle!==false
     state.preview = step.preview
+    if (!before.length) await command('DOM.setFileInputFiles',{objectId,files:[file]})
     const after = await names()
-    if (!step.dialog) {
-      state.done = after?.[0] === path.basename(file)
-      if (!state.done) state.unverified = true
-    }
+    if(after && after.length && after[0]!==state.filename) {state.unverified=true;throw Error('封面文件与目标图片不符')}
     return '封面已选入，等待平台回显'
   } finally {
     if (objectId) await dbg.sendCommand('Runtime.releaseObject',{objectId}).catch(()=>{})
     if (owns && dbg.isAttached()) dbg.detach()
   }
 }
-module.exports = { advanceCover }
+module.exports = { advanceCover, coverDom }

@@ -24,14 +24,14 @@ test('ambiguous tasks or posts, old publications, missing times, pending review 
   assert.equal(find([{...job,receipt:'123'}],[{...work,title:'官方修改后的标题'}]).length,1)
 })
 
-test('queue check joins concurrent reads, scans later pages, leaves a failed account pending and never creates a task', async () => {
+test('concurrent reads and later pages leave a unique same-title post for manual confirmation only', async () => {
   const store = new Store(':memory:'), library = new Library(store)
   const wx = store.addAccount({ platform: 'wechat', identity: '123', name: '甲', mode: 'web' })
   const ks = store.addAccount({ platform: 'kuaishou', identity: '456', name: '乙', mode: 'web' })
   const draft = store.save({ title: job.title, body: job.body, targets: [wx.id, ks.id], assets: [], xText: '' })
   const ids = store.queue(draft.id, draft.revision, null, now - 3600000)
   for (const id of ids) store.transition(id, ['queued'], 'waiting')
-  const official = { ...work, status: '已发表', url: 'https://mp.weixin.qq.com/s/example', itemId: 'https://mp.weixin.qq.com/s/example' }
+  const official = { ...work, body: '另一篇同名文章', status: '已发表', url: 'https://mp.weixin.qq.com/s/example', itemId: 'https://mp.weixin.qq.com/s/example' }
   const reads = []
   const reconciler = new QueueReconciler(store, library, async (account, cursor) => {
     reads.push([account.id, cursor])
@@ -41,18 +41,47 @@ test('queue check joins concurrent reads, scans later pages, leaves a failed acc
   const check = reconciler.check(true)
   assert.equal(reconciler.check(true), check)
   const result = await check
-  assert.equal(result.linked, 1)
-  assert.equal(result.remaining, 1)
+  assert.equal(result.linked, 0)
+  assert.equal(result.remaining, 2)
   assert.deepEqual(result.errors, ['快手：请重新登录'])
-  assert.equal(store.job(ids[0]).status, 'published')
-  assert.equal(store.job(ids[0]).url, official.url)
+  assert.equal(store.job(ids[0]).status, 'waiting')
+  assert.equal(store.job(ids[0]).url, '')
   assert.equal(store.job(ids[1]).status, 'waiting')
-  assert.equal(library.works(wx.id)[0].linkSource, '官方后台自动核对')
-  assert.equal(library.works(wx.id)[0].draftId, draft.id)
+  const [candidate] = library.works(wx.id)
+  assert.equal(candidate.jobId, null)
+  assert.throws(() => library.link(ids[0], candidate.id, '官方后台自动核对'), /官方窗口回执/)
   await reconciler.check()
   assert.equal(reads.length, 3)
+  await reconciler.check(true)
+  assert.equal(library.samples(candidate.id).length, 1)
+  library.link(ids[0], candidate.id)
+  assert.equal(store.job(ids[0]).status, 'published')
+  assert.equal(store.job(ids[0]).url, official.url)
+  assert.equal(library.works(wx.id)[0].linkSource, '本人指定作品关联')
+  assert.equal(library.works(wx.id)[0].draftId, draft.id)
   assert.equal(store.snapshot().jobs.length, 2)
   store.db.close()
+})
+
+test('automatic completion requires a unique account-bound submission receipt, even with identical copy', async t => {
+  const store = new Store(':memory:'), library = new Library(store)
+  t.after(() => store.db.close())
+  const account = store.addAccount({ platform: 'douyin', identity: '1234', name: '测试', mode: 'web' })
+  library.identify(account.id, { uid: '1234', name: '测试' })
+  const draft = store.save({ title: job.title, body: job.body, targets: [account.id], assets: [], xText: '' })
+  const [id] = store.queue(draft.id, draft.revision, null, now - 3600000)
+  store.transition(id, ['queued'], 'waiting')
+  assert.equal(library.submitting(id, '1234'), true)
+  const item = { ...work, title: job.title + job.body, itemId: '7390000000000000001', url:'https://www.douyin.com/video/7390000000000000001' }
+  const check = new QueueReconciler(store, library, async () => ({ items:[item], next:null }), () => {})
+  assert.equal((await check.check(true)).linked, 0)
+  assert.equal(store.job(id).status, 'uncertain')
+  library.candidate(id, '1234', item.itemId)
+  item.title = '平台更新后的标题'
+  assert.deepEqual(await check.check(true), { linked:1, remaining:0, errors:[] })
+  assert.equal(store.job(id).status, 'published')
+  assert.equal(library.works(account.id)[0].linkSource, '投稿窗口回执已核对')
+  assert.equal((await check.check(true)).linked, 0)
 })
 
 test('automatic video checks reject a TikTok photo or B站 article with the same caption', () => {

@@ -160,6 +160,7 @@ async function run() {
     )
     await page.locator('nav [data-nav=write]').click()
     await page.locator('[data-action=projects]').click()
+    await page.locator('[data-action=project-open]').click()
     await page.locator('[data-action=easel-item]').click()
     assert.equal(await page.inputValue('#body'), '这是项目正文。')
     await page.fill('#body', '修改后的项目正文')

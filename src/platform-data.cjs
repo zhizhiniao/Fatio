@@ -93,6 +93,8 @@ function reportItems(a, bytes) {
 function canonicalId(platform, url) {
   const u = new URL(url),
     part = u.pathname.split('/').filter(Boolean).pop()
+  if (platform === 'youtube') return u.pathname === '/watch' ? u.searchParams.get('v') : part
+  if(platform==='instagram')return part
   if (platform === 'channels' && u.hostname === 'channels.weixin.qq.com')
     return u.searchParams.get('objectId')
   if (

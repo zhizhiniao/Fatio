@@ -25,6 +25,16 @@ function setup() {
   return { db, acc, work, sample }
 }
 
+test('同一轮先保住还剩十分钟的七天窗口', () => {
+  const { db, acc, work } = setup()
+  try {
+    acc('new','xhs'); acc('old','xhs')
+    work('fresh','new',H)
+    work('ending','old',8*D-10*60000)
+    assert.deepEqual(auto.plan(db,NOW).map(a=>a.id),['old','new'])
+  } finally { db.close() }
+})
+
 test('到了 24 小时时点且之后没有采样，排进队列', () => {
   const { db, acc, work, sample } = setup()
   acc('a', 'xhs')

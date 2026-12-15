@@ -17,6 +17,11 @@ function accountInput(input) {
   if (platform === 'x') {
     identity = identity.replace(/^@/, '').toLowerCase()
     if (!/^[a-z0-9_]{1,15}$/.test(identity)) throw Error('请输入 X 的 @用户名')
+  } else if (platform === 'instagram') {
+    identity=identity.replace(/^@/,'').toLowerCase()
+    if(!/^[a-z0-9._]{1,30}$/.test(identity))throw Error('请输入 Instagram 用户名或数字ID')
+  } else if (platform === 'youtube') {
+    if (!/^UC[\w-]{22}$/.test(identity)) throw Error('请输入 YouTube 频道 ID（UC 开头，共 24 位），请勿填写 Google 邮箱或频道昵称')
   } else if (platform === 'xiaobot') {
     if (identity.startsWith('https://')) {
       let url
@@ -53,7 +58,7 @@ function bodyFor(draft, account) {
   const value = (
     account.platform === 'x'
       ? draft.xText.trim() || draft.body.trim()
-      : override?.body.trim() || draft.body.trim()
+      : override?.exact===true ? override.body.trim() : override?.body.trim() || draft.body.trim()
   ).normalize('NFC')
   if (!value && draft.kind !== 'video') throw Error('请填写正文')
   if (account.platform === 'x') {
@@ -61,7 +66,7 @@ function bodyFor(draft, account) {
     if (issue) throw Error(issue)
   }
   return {
-    title: account.platform === 'x' ? '' : override?.title.trim() || draft.title.trim(),
+    title: account.platform === 'x' ? '' : override?.exact===true ? override.title.trim() : override?.title.trim() || draft.title.trim(),
     body: value
   }
 }
@@ -92,6 +97,10 @@ function receiptUrl(account, raw) {
   const allowed = allowedPage(account.platform, value)
   const path = u.pathname
   const ok = {
+    instagram: ['www.instagram.com','instagram.com'].includes(u.hostname)&&/^\/reel\/[A-Za-z0-9_-]{1,16}\/?$/.test(path),
+    youtube: (['www.youtube.com', 'youtube.com'].includes(u.hostname) &&
+      ((path === '/watch' && /^[\w-]{11}$/.test(u.searchParams.get('v') || '')) || /^\/shorts\/[\w-]{11}\/?$/.test(path))) ||
+      (u.hostname === 'youtu.be' && /^\/[\w-]{11}\/?$/.test(path)),
     x:
       /^(?:x\.com|www\.x\.com|twitter\.com|www\.twitter\.com)$/.test(u.hostname) &&
       new RegExp('^/' + account.identity + '/status/[1-9]\\d*/?$', 'i').test(path),
@@ -130,6 +139,12 @@ function receiptUrl(account, raw) {
       /^\/\d+\/[a-zA-Z0-9]+\/?$/.test(path)
   }
   if (!allowed || !ok[account.platform]) throw Error('链接与目标平台、账号或作品格式不符')
+  if(account.platform==='instagram'){
+    const code=path.split('/')[2];require('./instagram-studio.cjs').mediaPk(code)
+    return 'https://www.instagram.com/reel/'+code+'/'
+  }
+  if (account.platform === 'youtube') return 'https://www.youtube.com/watch?v=' +
+    (path === '/watch' ? u.searchParams.get('v') : path.split('/').filter(Boolean).pop())
   if (account.platform === 'channels' && u.hostname === 'channels.weixin.qq.com')
     return u.origin + path + '?objectId=' + encodeURIComponent(u.searchParams.get('objectId'))
   if (account.platform === 'wechat' && path === '/s')
@@ -153,6 +168,7 @@ function receiptUrl(account, raw) {
   return u.origin + path
 }
 function editorUrl(account, kind = 'article') {
+  if (account.platform === 'youtube' && kind === 'video') return 'https://studio.youtube.com/channel/' + account.identity + '/videos/upload?d=ud'
   if (account.platform === 'xiaobot')
     return platforms.xiaobot.home + '/' + account.identity + '/edit'
   if (account.platform === 'x') return 'https://x.com/compose/post'

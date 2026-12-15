@@ -2,6 +2,12 @@ const { dialog, shell } = require('electron')
 const { allowedPage, platforms } = require('./platforms.cjs')
 
 function installAccountNavigation(contents, platform, owner, isActive = () => true) {
+  // Google authentication must remain inside this account's isolated cookie partition.
+  const navigable = raw => {
+    if (allowedPage(platform,raw)) return true
+    const u=URL.parse(raw)
+    return platform==='youtube' && u?.origin==='https://accounts.google.com' && !u.username && !u.password && !u.port
+  }
   function openExternalPage(raw) {
     if (!owner.isVisible() || !isActive() || !allowedPage(platform, contents.getURL())) return
     const url = URL.parse(raw)
@@ -21,15 +27,15 @@ function installAccountNavigation(contents, platform, owner, isActive = () => tr
   }
 
   contents.on('will-navigate', event => {
-    if (allowedPage(platform, event.url)) return
+    if (navigable(event.url)) return
     event.preventDefault()
     openExternalPage(event.url)
   })
   contents.on('will-redirect', event => {
-    if (!allowedPage(platform, event.url)) event.preventDefault()
+    if (!navigable(event.url)) event.preventDefault()
   })
   contents.setWindowOpenHandler(({ url, postBody }) => {
-    if (allowedPage(platform, url)) void contents.loadURL(url).catch(() => {})
+    if (navigable(url)) void contents.loadURL(url).catch(() => {})
     else if (!postBody) openExternalPage(url)
     return { action: 'deny' }
   })

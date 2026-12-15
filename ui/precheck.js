@@ -8,8 +8,9 @@ function precheckInput(v) {
     body: v.body,
     xText: v.xText,
     variants: v.variants,
+    platformImages:Object.fromEntries(Object.keys(v.articleMedia || {}).map(p=>[p,articlePublishIds(v,p).map(id=>assetRows.find(a=>a.id===id)).filter(Boolean)])),
     videoTags: v.videoTags,
-    images: v.assets.map((id) => assetRows.find((a) => a.id === id)).filter(Boolean),
+    images: articlePublishIds(v,'').map((id) => assetRows.find((a) => a.id === id)).filter(Boolean),
     videos: v.videos.map((id) => data.videos?.find((x) => x.id === id)).filter(Boolean)
   }
 }
@@ -66,7 +67,19 @@ function renderPrecheck(v) {
     '</small></div>' +
     precheckList(results)
 }
-function precheckGate() {
+async function precheckGate() {
+  const before = localValues()
+  if (before.kind === 'video' && before.videos.length) {
+    const rows = await api['video-preflight'](before.videos)
+    for (const row of rows) {
+      const video = data.videos?.find(v => v.id === row.id)
+      if (video) video.preflight = row.preflight
+    }
+    if (JSON.stringify(before.videos) !== JSON.stringify(localValues().videos))
+      throw Error('视频已变更，请重新检查后入队')
+    renderVideoList()
+    renderPrecheck(localValues())
+  }
   const results = precheckResults()
   const errors = results
     .map((r) => ({ ...r, issues: r.issues.filter((i) => i.level === 'error') }))

@@ -10,7 +10,7 @@ const { randomUUID } = require('node:crypto')
 
 const SCHEMA = 1
 const VIEW_MEANING = {
-  douyin: '播放', kuaishou: '播放', channels: '播放', bilibili: '播放', tiktok: '播放',
+  instagram: '播放', youtube: '观看', douyin: '播放', kuaishou: '播放', channels: '播放', bilibili: '播放', tiktok: '播放',
   xhs: '观看', wechat: '阅读', toutiao: '阅读', zhihu: '阅读', weibo: '阅读', x: '展示', xiaobot: '阅读'
 }
 const DAY = 86400000
@@ -32,21 +32,9 @@ const hasTable = (db, name) =>
 
 /** 数据是否变化的指纹；没变化就不重复导出。 */
 function signature(db) {
-  const part = (sql) => {
-    try {
-      return JSON.stringify(Object.values(db.prepare(sql).get() || {}))
-    } catch {
-      return '-'
-    }
-  }
-  return [
-    part('SELECT max(time), count(*) FROM native_samples'),
-    part('SELECT count(*), max(seen) FROM native_works'),
-    part('SELECT max(time), count(*) FROM follower_samples'),
-    part('SELECT count(*), sum(change) FROM follower_daily'),
-    part("SELECT count(*), group_concat(status,'') FROM jobs"),
-    part('SELECT count(*), sum(archived) FROM accounts')
-  ].join('|')
+  const conversion=hasTable(db,'conversion_snapshot')?db.prepare('SELECT payload,error FROM conversion_snapshot WHERE id=1').get():null
+  return require('node:crypto').createHash('sha256').update(JSON.stringify([collect(db,0),conversion])).digest('hex')
+
 }
 
 const workKey = (w) => 'wrk_' + w.platform + '_' + w.itemId
@@ -106,6 +94,7 @@ function collect(db, now = Date.now()) {
       shares: num(m.shares),
       collects: num(m.collects),
       source: typeof m._source === 'string' ? m._source : null,
+      observed_at: Object.fromEntries(['views','likes','comments','shares','collects'].map(k=>[k,Number.isSafeInteger(m._times?.[k])&&m._times[k]<=s.time?m._times[k]:null])),
       quality: []
     }
     if (!samplesByWork.has(s.workId)) samplesByWork.set(s.workId, [])
@@ -148,6 +137,7 @@ function collect(db, now = Date.now()) {
       latest: last
         ? { views: last.views, likes: last.likes, comments: last.comments, shares: last.shares, collects: last.collects }
         : null,
+      latest_observed_at: last?.observed_at || {},
       quality
     }
   })
@@ -259,6 +249,8 @@ function exportSnapshot(db, dir, { now = Date.now(), version = '' } = {}) {
     contract: '个人管理平台-统一数据契约 v1.4 §15'
   }
   writeAll(dir, {
+    'conversion.json': require('./conversions.cjs').fromDb(db),
+    'snapshot.json': require('./read-snapshot.cjs').packageSnapshot(data,now),
     'accounts.json': data.accounts,
     'works.json': data.works,
     'metrics.json': data.metrics,

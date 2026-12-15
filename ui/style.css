@@ -517,7 +517,10 @@ body:has(dialog[open]) {
 }
 #dialog-inner {
   padding: 24px;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
+#dialog-inner :is(select, input, textarea) { max-width: 100%; }
 .modal-head {
   display: flex;
   justify-content: space-between;

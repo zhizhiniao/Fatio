@@ -9,7 +9,7 @@ const sizes = {
 const profiles = {
   channels:{wide:'feed',portrait:'card'}, douyin:{wide:'wide',portrait:'card'},
   xhs:{portrait:'card'}, kuaishou:{portrait:'card'},
-  bilibili:{wide:'bili'}, tiktok:{portrait:'portrait'}
+  bilibili:{wide:'bili'}, tiktok:{portrait:'portrait'}, youtube:{wide:'wide'}, instagram:{portrait:'portrait'}
 }
 function submissionCovers(all, platform, preference) {
   const slots = profiles[platform] || {}
@@ -17,9 +17,7 @@ function submissionCovers(all, platform, preference) {
   for (const [slot, key] of Object.entries(slots)) {
     if (all[key] || all[slot]) chosen[slot] = all[key] || all[slot]
   }
-  if (preference && !slots[preference] && all[preference]) {
-    return {[preference]:all[preference]}
-  }
+  // A preferred orientation never creates an unsupported slot on the platform.
   if (!Object.keys(chosen).length) {
     if (all.wide) chosen.wide = all.wide
     else if (all.portrait || all.card) chosen.portrait = all.portrait || all.card

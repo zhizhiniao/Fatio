@@ -5,7 +5,7 @@ async function safeFile(root, file) {
   const real = await fs.realpath(file)
   const rel = path.relative(await fs.realpath(root), real)
   if (!rel || path.isAbsolute(rel) || rel === '..' || rel.startsWith('..' + path.sep))
-    throw Error('PostVela 文件不在绑定目录内')
+    throw Error('禾高子 文件不在绑定目录内')
   const stat = await fs.stat(real)
   if (!stat.isFile() || stat.size === 0) throw Error('图集文件为空或不可读')
   return { file: real, size: stat.size }

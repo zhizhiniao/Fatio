@@ -67,113 +67,7 @@ function reportSummary() {
 }
 let queuePlatform = ''
 function renderJobGroups() {
-  const all = data.jobs.filter(
-    (j) =>
-      !queuePlatform || accountById(j.accountId)?.platform === queuePlatform
-  )
-  const counts = [
-    ['待处理', 'pending'],
-    ['需核对', 'attention'],
-    ['已完成', 'done']
-  ]
-  const groupsByBatch = new Map()
-  for (const j of all.filter((j) => groups[filter].includes(j.status))) {
-    const key = JSON.stringify([j.draftId, j.created, j.videoId])
-    if (!groupsByBatch.has(key)) groupsByBatch.set(key, [])
-    groupsByBatch.get(key).push(j)
-  }
-  $('jobs').innerHTML =
-    (all.some(j => j.videoId && j.status === 'waiting' && (data.videoProgress?.[j.id] || data.lastVideoSync?.[j.id]))
-      ? '<h2 class="sync-heading">' + icon('layers-2') + '视频同步中心</h2>' : '') +
-    '<div class="queue-counts">' +
-    counts
-      .map(
-        ([s, k]) =>
-          '<button data-desk="queue-filter" data-key="' +
-          k +
-          '"><small>' +
-          s +
-          '</small><strong>' +
-          all.filter((j) => groups[k].includes(j.status)).length +
-          '</strong></button>'
-      )
-      .join('') +
-    '</div><select id="queue-platform" aria-label="队列平台"><option value="">全部平台</option>' +
-    [
-      ...new Set(
-        data.jobs.map((j) => accountById(j.accountId)?.platform).filter(Boolean)
-      )
-    ]
-      .map(
-        (k) =>
-          '<option value="' +
-          escape(k) +
-          '" ' +
-          (k === queuePlatform ? 'selected' : '') +
-          '>' +
-          escape(platforms[k]) +
-          '</option>'
-      )
-      .join('') +
-    '</select>' +
-    ([...groupsByBatch.values()]
-      .map((batch) => {
-        const j = batch[0],
-          cover = j.coverId || JSON.parse(j.assets)[0]
-        return (
-          '<section class="job-group"><div class="job-group-head">' +
-          (cover
-            ? '<img src="studio-media://image/' +
-              escape(cover) +
-              '" alt="稿件封面">'
-            : icon('film')) +
-          '<span><b>' +
-          escape(j.title || j.body || '未命名稿件') +
-          '</b><small>' +
-          batch.length +
-          ' 个账号 · ' +
-          (j.videoId ? '视频' : '图文') +
-          ' · ' +
-          fmtDate(j.due) +
-          '</small></span></div>' +
-          batch
-            .map((j) => {
-              const a = accountById(j.accountId),
-                progress = j.status === 'waiting' && data.videoProgress?.[j.id],
-                last = !progress && data.lastVideoSync?.[j.id],
-                work = analyticsData?.native?.find((w) => w.jobId === j.id)
-              return (
-                '<div class="row">' +
-                badge(a.platform) +
-                '<div class="row-main"><b>' +
-                escape(nickname(a)) +
-                '</b><small>' +
-                escape(platforms[a.platform]) +
-                '</small>' + (progress ? '<small class="sync-stage" data-phase="' + escape(progress.phase) + '">' + escape(progress.message) + '</small>' : last ? '<small>上次同步 · ' + escape(last) + '</small>' : '') +
-                '</div><span class="status">' +
-                states[j.status] +
-                '</span><div class="actions">' +
-                (j.status === 'waiting'
-                  ? progress && progress.phase !== 'queued'
-                    ? button('打开核对', 'open-only', j.id, 'queue-open') + (progress.phase === 'partial' ? button('重新带入', 'open', j.id) : '')
-                    : progress ? '' : button(j.videoId ? '一键带入平台' : '打开编辑器', 'open', j.id, 'queue-open')
-                  : work
-                    ? button('作品数据', 'native-detail', work.id)
-                    : j.url
-                      ? button('查看作品', 'visit', j.id)
-                      : '') +
-                (j.status==='waiting'?deskButton('标记已发表','await-receipt',j.id,'queue-mark'):'') +
-                (progress?.phase === 'partial' && j.coverId ? button('封面文件夹','video-materials',j.id) : '') +
-                (data.manualMarks?.includes(j.id) ? deskButton('退回待处理', 'undo-manual', j.id, 'queue-return') : '') +
-                button('详情', 'detail', j.id, '') +
-                '</div></div>'
-              )
-            })
-            .join('') +
-          '</section>'
-        )
-      })
-      .join('') || '<p class="empty">此处暂无发布任务</p>')
+  renderQueueWorkbench()
 }
 function accountTools() {
   const a = accountById(selectedAccount)
@@ -266,6 +160,11 @@ document.addEventListener('change', (e) => {
     renderAnalytics()
   } else if (el.id === 'comparison-order') {
     comparisonOrder = el.value
+    renderAnalytics()
+  } else if (['comparison-platform','comparison-account','comparison-metric'].includes(el.id)) {
+    if(el.id==='comparison-platform'){comparisonPlatform=el.value;comparisonAccount=''}
+    if(el.id==='comparison-account')comparisonAccount=el.value
+    if(el.id==='comparison-metric')comparisonMetric=el.value
     renderAnalytics()
   }
 })

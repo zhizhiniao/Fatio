@@ -210,7 +210,18 @@ async function fillDraft(job, platform = 'douyin', graphic = false, readOnly = f
       if (nodes.length !== 1) return { complete: false, message: '等待' + label + '编辑栏' }
       const el = nodes[0], read = () => plain((el.value ?? el.innerText)
         .replace(el.querySelector('.editor_placeholder')?.textContent || '', '').replace(/\u200b/g, ''))
-      if (read() === plain(value)) continue
+      const canonical = s => {
+        let out=plain(s)
+        if(['douyin','xhs'].includes(platform) && el.isContentEditable) {
+          for(const t of el.querySelectorAll('[data-mention],a.tiptap-topic,[data-type=topic],[data-topic-id]')) {
+            const label=t.innerText || t.textContent
+            if(label && /^[#＃]/.test(label)) out=out.split(label).join(label.replace(/\[话题\]#?$/,''))
+          }
+          out=out.replace(/＃/g,'#').replace(/\s+/g,' ').trim()
+        }
+        return out
+      }
+      if (canonical(read()) === canonical(value)) continue
       if (read() || el.querySelector('img:not(.ProseMirror-separator),video,a')) return { complete: false, conflict: true, message: label + '已有其他内容，请核对' }
       if (readOnly) return { complete: false, message: label + '尚未填入' }
       if (el.isContentEditable) {

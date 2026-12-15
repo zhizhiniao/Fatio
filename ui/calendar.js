@@ -78,8 +78,8 @@ const statusTone = (s) =>
 const calendarJobs = () =>
   data.jobs.filter(
     (j) => j.status !== 'cancelled' && (!queuePlatform || accountById(j.accountId)?.platform === queuePlatform)
-  )
-const movable = (j) => j.status === 'queued' && j.due > Date.now()
+  ).map(j=>j.platformSchedule?{...j,due:JSON.parse(j.platformSchedule).at}:j)
+const movable = (j) => !j.platformSchedule && j.status === 'queued' && j.due > Date.now()
 const hm = (t) => {
   const d = new Date(t)
   return pad2(d.getHours()) + ':' + pad2(d.getMinutes())
@@ -223,6 +223,7 @@ function applyQueueView() {
   $('jobs').hidden = calendar
   $('calendar').hidden = !calendar
   $('queue-filters').hidden = calendar
+  $('queue-search').closest('label').hidden = calendar
   document.querySelectorAll('#queue-view [data-cal=view]').forEach((b) => {
     const on = b.dataset.key === queueView
     b.classList.toggle('selected', on)

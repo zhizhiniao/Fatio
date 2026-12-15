@@ -52,12 +52,12 @@ async function run(platform) {
                 : ks
                   ? '652233'
                   : '611111111111111111111111'
-          const imageSlot = '<input type="file" aria-label="视频封面" accept="image/jpeg" id="cover">'
-          const coverPanel = (ks ? '<div><span>封面设置</span></div><div><div id="openCover">编辑</div></div>' :
+          const imageSlot = "<label class=\"cover-preview\">视频封面<input type=\"file\" aria-label=\"视频封面\" accept=\"image/jpeg\" id=\"cover\" onchange=\"this.nextElementSibling.src=window.URL.createObjectURL(this.files[0]);this.nextElementSibling.hidden=false\"><img hidden></label>"
+          const coverPanel = '<div class="cover-preview"><img id="platformCoverPreview" hidden></div>' + (ks ? '<div><span>封面设置</span></div><div><div id="openCover">编辑</div></div>' :
             '<div class="upload-cover" id="openCover">设置封面</div>') +
             '<div class="' + (ks ? 'ant-modal' : 'd-modal') + '" hidden id="coverDialog"><h3>编辑封面</h3><button id="localCover">上传封面</button><div id="coverSlot"></div><button id="confirmCover" disabled>确定</button></div>' +
             '<script>openCover.onclick=()=>coverDialog.hidden=false;localCover.onclick=()=>{coverSlot.innerHTML=' + JSON.stringify(imageSlot) +
-            ';coverSlot.firstChild.onchange=()=>confirmCover.disabled=false};confirmCover.onclick=()=>{document.body.dataset.cover=coverSlot.firstChild.files[0].name;coverDialog.hidden=true}</script>'
+            ';coverSlot.querySelector("input").addEventListener("change",()=>confirmCover.disabled=false)};confirmCover.onclick=()=>{document.body.dataset.cover=coverSlot.querySelector("input").files[0].name;platformCoverPreview.src=URL.createObjectURL(coverSlot.querySelector("input").files[0]);platformCoverPreview.hidden=false;coverDialog.hidden=true}</script>'
           s.protocol.handle('https', async (req) => {
             const u = new URL(req.url)
             const domains = bi
@@ -409,7 +409,10 @@ async function run(platform) {
       if (platform === 'bilibili' && kind === 'video') assert.deepEqual(await upload.locator('.tag-item').allTextContents(),['教程','AE'])
       if (kind === 'video') {
         await p.locator('#jobs .row').filter({has:p.locator('[data-id="' + target.id + '"]')})
-          .locator('.sync-stage[data-phase=ready]').waitFor({timeout:20000})
+          .locator('.sync-stage[data-phase=ready]').waitFor({timeout:20000}).catch(async error=>{
+            console.error(JSON.stringify({platform,progress:await p.evaluate(async id=>(await studio.snapshot()).videoProgress[id],target.id)}))
+            throw error
+          })
         const expected = platform === 'bilibili' ? '横版封面.jpg' : '竖版封面.jpg'
         assert.equal(await upload.locator('#cover').evaluate(n=>n.files[0]?.name),expected,
           JSON.stringify({platform,formats:target.coverFormats,receipt:await upload.locator('body').getAttribute('data-cover'),

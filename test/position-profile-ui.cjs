@@ -1,0 +1,88 @@
+'use strict'
+const assert=require('node:assert/strict')
+const { _electron }=require('playwright')
+const http=require('node:http')
+const fs=require('node:fs/promises')
+const os=require('node:os')
+const path=require('node:path')
+
+async function run(){
+  const dir=await fs.mkdtemp(path.join(os.tmpdir(),'fatio-position-'))
+  const calls=[]
+  const server=http.createServer(async(req,res)=>{
+    const chunks=[];for await(const chunk of req)chunks.push(chunk)
+    const body=JSON.parse(Buffer.concat(chunks));calls.push(body)
+    const result={dimensions:['受众','方法','结果'].map(name=>({name,score:82,reason:'输入给出了具体任务。'})),advice:'补上一个可核对的结果。',sentence:'我用前后对照，帮助剪辑新手做出第一版成片。'}
+    res.setHeader('Content-Type','application/json');res.end(JSON.stringify({choices:[{message:{content:JSON.stringify(result)}}]}))
+  })
+  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve))
+  const env={...process.env,FATIO_TEST_DATA:dir};delete env.ELECTRON_RUN_AS_NODE
+  let app
+  try{
+    app=await _electron.launch(process.env.FATIO_INSTALLED_EXE?{executablePath:process.env.FATIO_INSTALLED_EXE,args:[],env}:{args:[path.resolve(__dirname,'..')],env})
+    const page=await app.firstWindow();page.setDefaultTimeout(6000)
+    const errors=[];page.on('pageerror',err=>errors.push(err.message))
+    await page.locator('#overview .desk-metrics').waitFor()
+    const {DatabaseSync}=require('node:sqlite')
+    const db=new DatabaseSync(path.join(dir,'studio.sqlite'))
+    try {
+      const sample={id:'evidence-test',title:'同素材前后对比',scores:{fit:80,hot:90,pain:70},evidence:{work:'版本对比',by:'作者 A',mult:3.2,base:1200,profile:'test',video:'v'}}
+      db.prepare('INSERT INTO topic_candidates(id,day,status,purpose,data,created) VALUES(?,?,?,?,?,?)').run(sample.id,'2026-12-01','today','grow',JSON.stringify(sample),Date.now())
+    }finally{db.close()}
+    await page.evaluate(async port=>{
+      await studio['ai-save']({name:'测试视觉模型',model:'fixture',protocol:'openai',baseUrl:'http://127.0.0.1:'+port,vision:true})
+      await navigate('radarstd')
+    },server.address().port)
+    await page.locator('[data-pos=preview]').click()
+    const profile=page.locator('.pos-dialog .pos-profile')
+    const images=await profile.locator('img').evaluateAll(async imgs=>Promise.all(imgs.map(async i=>{await i.decode();return [i.naturalWidth,i.naturalHeight]})))
+    assert.deepEqual(images,[[1560,460],[384,384]])
+    if(process.env.FATIO_PROFILE_SCREENSHOT)await profile.screenshot({path:process.env.FATIO_PROFILE_SCREENSHOT})
+    await page.locator('[data-visual]').click()
+    await page.getByRole('button',{name:'开始评价'}).click()
+    await page.getByText(/已看主页合成图/).waitFor()
+    assert.match(calls.at(-1).messages[1].content[1].image_url.url,/^data:image\/jpeg;base64,/)
+    await page.locator('.pos-dialog').last().locator('[data-dismiss]').click()
+    await page.locator('[data-edit]').click()
+    await page.locator('[name=bio]').fill('用前后对照拆解剪辑。')
+    await page.getByRole('button',{name:'应用到草稿'}).click()
+    await page.locator('[data-pos=statement]').click()
+    await page.locator('[name=sentence]').fill('我想教剪辑')
+    await page.locator('[data-assist]').click()
+    await page.locator('.pos-dialog').last().locator('textarea').fill('给第一次剪视频的人讲清怎么做')
+    await page.getByRole('button',{name:'开始评价'}).click()
+    await page.locator('[data-adopt]').click()
+    assert.match(await page.locator('[name=sentence]').inputValue(),/前后对照/)
+    await page.getByRole('button',{name:'应用到草稿'}).click()
+    await page.locator('[data-rs-slide="1"]').click()
+    const samples=page.locator('.pos-series li')
+    assert.ok((await samples.nth(1).boundingBox()).y>=(await samples.nth(0).boundingBox()).y+(await samples.nth(0).boundingBox()).height)
+    await page.locator('[data-rs-slide="2"]').click()
+    await page.locator('[data-field=weight][data-k=fit]').fill('47')
+    const weights=await page.locator('[data-field=weight]').evaluateAll(inputs=>inputs.map(i=>+i.value))
+    assert.equal(weights[0],47);assert.equal(weights.reduce((a,b)=>a+b),100)
+    assert.match(await page.locator('#pos-evidence').innerText(),/3.2×/)
+    assert.match(await page.locator('#pos-rank-summary').textContent(),/契合度 47%/)
+    assert.equal(await page.locator('#pos-evidence a').textContent(),'版本对比 ↗')
+    await page.locator('[data-rs=save-confirm]').click()
+    await page.waitForFunction(async()=>((await studio['radar-standard']()).data.position.bio==='用前后对照拆解剪辑。'))
+    await page.reload();await page.evaluate(()=>navigate('radarstd'))
+    await page.getByText('用前后对照拆解剪辑。',{exact:true}).waitFor()
+    assert.equal(await page.locator('.pos-avatar').getAttribute('src'),'assets/position-avatar.svg')
+    await page.evaluate(async()=>{
+      for(let i=0;i<301;i++)await studio['benchmark-add']('https://www.xiaohongshu.com/user/profile/'+i.toString(16).padStart(24,'0'),'xhs')
+      await navigate('benchmarks')
+    })
+    await page.locator('[data-creator-view=all]').click()
+    await page.waitForFunction(()=>document.querySelector('#creator-pages').textContent==='26')
+    assert.equal(await page.locator('.radar-row').count(),12)
+    await page.locator('#creator-page').fill('26');await page.locator('#creator-page').press('Enter')
+    assert.equal(await page.locator('.radar-row').count(),1)
+    await page.locator('#creator-search').fill('000000000000000000000001')
+    assert.equal(await page.locator('.radar-row').count(),1)
+    assert.equal(await page.locator('#creator-page').inputValue(),'1')
+    assert.deepEqual(errors,[])
+    console.log('通过：主页图片、联合识图请求、想法评分与采纳、保存回读、题目逐行、权重联动、301 位分页及搜索。')
+  } finally {if(app)await app.close();await new Promise(resolve=>server.close(resolve));await fs.rm(dir,{recursive:true,force:true,maxRetries:4})}
+}
+run().catch(e=>{console.error(e);process.exitCode=1})

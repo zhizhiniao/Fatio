@@ -14,7 +14,7 @@ const CHECKPOINTS = [
   [7 * D, 1 * D],
   [30 * D, 3 * D]
 ]
-const SYNCABLE = ['douyin', 'xhs', 'kuaishou', 'bilibili', 'tiktok', 'wechat', 'channels']
+const SYNCABLE = ['instagram', 'youtube', 'douyin', 'xhs', 'kuaishou', 'bilibili', 'tiktok', 'wechat', 'channels']
 const MIN_GAP = 30 * 60000 // 同一账号两次读取至少间隔
 const FAIL_BACKOFF = 2 * H // 读取失败后等待
 const NEW_POST_GAP = H // 近 48 小时有发布任务的账号，每小时读一次，及时拿到新作品的 1 小时数据
@@ -78,7 +78,8 @@ function plan(db, now = Date.now(), busy = new Set()) {
         for (const [cp, grace] of CHECKPOINTS) {
           if (age >= cp && age <= cp + grace && seen < posted + cp) {
             reasons.add('checkpoint')
-            urgency = Math.min(urgency, cp)
+            // 先保护即将错过的窗口。短时点排在前面并不代表它更急。
+            urgency = Math.min(urgency, cp + grace - age)
           }
         }
         if (age <= 30 * D && now - seen > D) reasons.add('daily')

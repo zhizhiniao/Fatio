@@ -1,9 +1,52 @@
 Fatio (发条, formerly JAStudio) includes adaptations of the local 禾高子 (PostVela) / WeSight browser helper.
+The pypdf wheel in src/vendor/pdf provides text extraction for PDF materials.
+Its BSD license and copyright notices are included in the wheel's dist-info/licenses directory.
 Copyright (C) 2026 WeSight contributors. AGPL-3.0-or-later; see LICENSE.
 src/platforms.cjs xPostTextError adapts the text validation in plugins/chrome/lib/x-post-content.ts.
 Source snapshot SHA-256: 817b1e1e5db6bce52e2f5b37adec4f2574b2d1fc3900fdf82b065d51e6cdf0ef
 Source lineage: WeSight / PostVela, baseline b67675e2343b742608445ae831703440655e3ac7 with adaptations.
 Fatio reads the interoperable text and page filenames produced by 禾高子 manualExport.ts.
+
+Fatio's video layout pre-check follows the faststart inspection idea in
+CzzzzzzJ/mdldm-maitian-publisher (Apache-2.0), commit 539091cff24fb8ce32c28d881100a69886aced3a,
+tools/validate.mjs. The bounded box-header parser in src/video-preflight.cjs is independently
+implemented; no upstream source file is bundled by this change.
+
+src/same-age-review.cjs follows the age-aligned review structure in
+CzzzzzzJ/mdldm-maitian src/review.mjs. Fatio's actual-publication anchor,
+bounded historical snapshot selection, field freshness, cohort separation and
+snapshot-bound CSV/JSON exports are independently implemented; no upstream source file is bundled.
+
+The optional notification workflow follows the card-summary and non-blocking failure
+idea in CzzzzzzJ/mdldm-maitian src/feishu.mjs. Fatio's encrypted configuration,
+signed requests, persisted deduplication/rate limits and login-health checks are
+independently implemented; no upstream source file is bundled.
+
+src/x-article-flow.cjs follows the resumable article-to-quote-video handoff idea
+in CzzzzzzJ/mdldm-maitian-publisher tools/x-article-quote.mjs (snapshot above).
+It keeps PostVela's independent Articles authoring workflow and implements its own
+read-only paragraph/reference checks and persistent video-attempt guards. No upstream
+source file is bundled and no automatic final-publish action is introduced.
+
+src/video-topics.cjs also follows the exact-name suggestion and node-readback approach
+in the same publisher snapshot's lib/platforms/common.js, douyin.js and xhs.js.
+Its scoped selection, duplicate handling and caption-preservation implementation is original;
+no upstream source file is bundled by this change.
+
+The video-cover workflow follows the per-slot upload and crop-confirmation approach
+in the same publisher snapshot's lib/platforms/douyin.js, xhs.js and channels.js.
+Fatio's scoped preview readback, document guards and no-repeat recovery are independently
+implemented; no upstream source file is bundled by this change.
+
+The platform scheduling workflow follows the input/calendar and final-value readback
+approach in the same publisher snapshot's douyin.js, xhs.js, bilibili.js and channels.js.
+Fatio's timezone conversion, DST ambiguity rejection, pending-action protection and
+actual-publication comparison are independently implemented; no upstream source file is bundled.
+
+src/publish-bundle.cjs interoperates with version 1 publish.json from the same
+publisher snapshot's lib/bundle.js and tools/make-publish.mjs. The preview, integrity
+checks, import identity, export and per-platform video mappings are independently
+implemented; no upstream source file is bundled by this change.
 
 Runtime dependencies and their individual licenses are installed by npm:
 twitter-text (Apache-2.0), twitter-api-v2 (Apache-2.0), lucide-static (ISC, including upstream Feather attribution).
@@ -46,3 +89,35 @@ The publishing calendar and platform rule pre-check follow the design of AiToEar
 per-platform contentLimits / mediaRules values from aitoearn-server; no AiToEarn source files are bundled.
 ui/calendar-data.js holds lunar month starts and solar terms for 2025-2030 precomputed with
 lunar-javascript (MIT); the library itself is not bundled.
+
+The YouTube Studio browser adapter follows the workflow and observed element names in
+CzzzzzzJ/mdldm-maitian-publisher, lib/platforms/youtube.js at commit
+539091cff24fb8ce32c28d881100a69886aced3a. Its upload, thumbnail, scheduling and content-table
+approach informed this independent implementation. No upstream source files are bundled.
+
+The Instagram Reels adapter references the creation steps in the same upstream commit's
+lib/platforms/instagram.js and the read-only media lookup in mdldm-maitian/src/metrics.mjs
+at f2d18d11a40dcb9d7c7c8a5d784787e0cae5aa8d. Account validation, ID conversion, recovery
+and workflow guards are independently implemented; no upstream runtime patch is applied.
+
+The read-only mobile dashboard and Scriptable widget use the separated read-scope design
+of mdldm-maitian/src/web.mjs and scripts/widget at f2d18d11a40dcb9d7c7c8a5d784787e0cae5aa8d
+as a reference. The server, snapshot transport, UI, encrypted credentials and widget
+are independent implementations. No upstream remote-action API or code loader is bundled.
+
+The optional conversion report references the channel/campaign concepts and source
+contract in mdldm-maitian/src/board.mjs and src/site.mjs at
+f2d18d11a40dcb9d7c7c8a5d784787e0cae5aa8d. The event contract, payment/refund checks,
+cohort calculations and privacy-preserving aggregate interfaces are independently implemented.
+
+The companion card uses the author's existing 禾高子 / PostVela logo from
+zhizhiniao/hegaozi (assets/brand/hegaozi-icon.png). It links to that project's
+GitHub releases and installation guide; no plugin runtime is bundled in Fatio.
+
+AI provider icons are bundled locally for identification. DeepSeek and Kimi use
+their official desktop application icons. Other icons come from official sites:
+OpenAI (developers.openai.com/favicon.svg), Anthropic (anthropic.com/images/icons/apple-touch-icon.png),
+MiniMax (minimax.io/favicon.ico), Gemini (the gstatic.com icon linked by gemini.google.com),
+Qwen (qwen.com, img.alicdn.com), Zhipu (bigmodel.cn/static/images/favicon.png),
+Volcengine (portal.volccdn.com/obj/volcfe/misc/favicon.png), and SiliconFlow
+(siliconflow.cn/favicon.ico). All marks belong to their respective owners.

@@ -77,6 +77,18 @@ summary:focus-visible {
   line-height: 16px;
   border-radius: 9px;
 }
+.sidebar .rail-name { white-space: nowrap; }
+.sidebar nav .rail-icon { display: block; flex: none; overflow: visible; }
+.sidebar .rail-icon .solid { stroke: none; fill: currentColor; }
+.sidebar nav button:is(.active, :hover) .rail-icon :is(.tone, .solid) { color: var(--accent); }
+.sidebar nav button.active .rail-icon rect.tone { fill: color-mix(in srgb, currentColor 22%, transparent); }
+.sidebar nav button.active .rail-name { font-weight: 600; }
+@media (max-height: 755px) {
+  .sidebar { gap: 7px; padding-bottom: 6px; }
+  .sidebar .brand { min-height: 44px; }
+  .sidebar nav { gap: 2px; }
+  .sidebar nav button { min-height: 47px; padding-block: 4px; gap: 3px; }
+}
 .sidebar nav button i[data-icon] {
   display: block !important;
   width: 20px;
@@ -704,7 +716,7 @@ body[data-screen="accounts"] main {
   fill: #3869ce;
 }
 #write {
-  grid-template-columns: minmax(124px, 0.5fr) minmax(0, 2.2fr) minmax(220px, 1fr);
+  grid-template-columns: minmax(210px, 0.7fr) minmax(0, 2.2fr) minmax(220px, 1fr);
   gap: 14px;
 }
 .drafts {
@@ -790,13 +802,11 @@ body[data-screen="accounts"] main {
   }
 }
 @media (max-width: 760px) {
-  body { --rail-width: 52px; --gutter: 10px; }
+  body { --rail-width: 64px; --gutter: 10px; }
   .sidebar { padding-inline: 4px; }
   .sidebar .brand { min-height: 51px; }
   .sidebar nav button { min-height: 44px; }
-  .sidebar .rail-name {
-    position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%);
-  }
+  .sidebar .rail-name { font-size: 11px; }
   .sidebar nav button.active::before { left: -4px; }
   .sidebar .local { font-size: 10px; }
   #command-bar { flex-wrap: wrap; min-height: 46px; padding-block: 6px; margin-bottom: 10px; }

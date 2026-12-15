@@ -9,10 +9,10 @@ function mimeOf(bytes) {
     return 'image/webp'
   throw Error('仅支持 PNG、JPEG 和 WebP 图片')
 }
-function importFiles(store, files, nativeImage) {
+function importFiles(store, files, nativeImage, inTransaction = false) {
   if (files.length > 64) throw Error('单稿最多 64 张配图')
   let total = 0
-  return store.atomic(() =>
+  const run = () =>
     files.map((filename) => {
       const size = fs.statSync(filename).size
       total += size
@@ -44,7 +44,7 @@ function importFiles(store, files, nativeImage) {
         )
       return id
     })
-  )
+  return inTransaction ? run() : store.atomic(run)
 }
 async function materializeImages(store, job, root) {
   const dir = path.join(root, job.id)

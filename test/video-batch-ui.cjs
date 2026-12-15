@@ -30,8 +30,8 @@ async function run() {
             globalThis.batchUploads[account.id] = (globalThis.batchUploads[account.id] || 0) + 1
             return json({ok:true})
           }
-          return new Response('<input type="file" accept="video/mp4" onchange="fetch(\'/file-selected\')"><input placeholder="标题"><textarea placeholder="简介"></textarea>' +
-            '<button type="button" onclick="document.querySelector(\'section\').hidden=false">编辑封面</button><section hidden role="dialog" aria-label="视频封面"><button role="tab" onclick="this.setAttribute(\'aria-selected\',\'true\');document.querySelector(\'#slot\').innerHTML=\'<input type=file accept=image/jpeg aria-label=封面>\'">上传封面</button><div id="slot"></div><button type="button" onclick="this.parentElement.hidden=true;document.querySelector(\'textarea\').value=\'本人已微调\'">确认</button></section>',
+          return new Response('<input type="file" accept="video/mp4" onchange="fetch(\'/file-selected\');statusText.textContent=\'上传中\';bar.setAttribute(\'aria-valuenow\',20);setTimeout(()=>bar.setAttribute(\'aria-valuenow\',50),1500);setTimeout(()=>{statusText.textContent=\'视频处理中\';bar.setAttribute(\'aria-valuenow\',100)},3000);setTimeout(()=>{statusText.textContent=\'上传完成\';bar.remove()},4500)"><div id="statusText" role="status"></div><div id="bar" role="progressbar"></div><input placeholder="标题"><textarea placeholder="简介"></textarea>' +
+            "<button class=\"wide-cover\" type=\"button\" onclick=\"openCover('wide')\">编辑横版封面<img id=\"previewWide\" hidden></button><button class=\"portrait-cover\" type=\"button\" onclick=\"openCover('portrait')\">编辑竖版封面<img id=\"previewPortrait\" hidden></button><section hidden role=\"dialog\" aria-label=\"视频封面\" id=\"coverDialog\"><button role=\"tab\" aria-selected=\"true\" onclick=\"chooseSlot('wide')\">设置横封面</button><button role=\"tab\" aria-selected=\"false\" onclick=\"chooseSlot('portrait')\">设置竖封面</button><div id=\"slot\"></div><button type=\"button\" onclick=\"finishCover()\">确认</button></section><script>let currentSlot='wide',edited=false;function chooseSlot(key){currentSlot=key;for(const b of document.querySelectorAll('[role=tab]'))b.setAttribute('aria-selected',b.textContent.includes(key==='wide'?'横':'竖')?'true':'false');document.querySelector('#slot').innerHTML='<input type=file accept=image/jpeg aria-label=封面>';}function openCover(key){coverDialog.hidden=false;chooseSlot(key)}function finishCover(){const f=document.querySelector('#slot input').files[0];if(!f)return;const img=document.querySelector(currentSlot==='wide'?'#previewWide':'#previewPortrait');img.src=URL.createObjectURL(f);img.hidden=false;coverDialog.hidden=true;if(!edited){document.querySelector('textarea').value='本人已微调';edited=true;}}</script>",
             {headers:{'Content-Type':'text/html;charset=utf-8'}})
         })
       }
@@ -42,6 +42,14 @@ async function run() {
     await p.fill('#body','平台核对')
     for (const account of accounts) await p.locator('#targets input[value="' + account.id + '"]').check()
     await p.locator('#sync-video').click()
+    await p.waitForFunction(() => Object.values(data.videoProgress || {}).some(p => p.stage === 'uploading'))
+    const first = Object.values((await p.evaluate(()=>studio.snapshot())).videoProgress).find(p=>p.stage==='uploading')
+    assert.match(first.message,/20|50/)
+    const goodJob = (await p.evaluate(()=>studio.snapshot())).jobs.find(j=>j.accountId===accounts[0].id)
+    await p.evaluate(id=>studio['pause-video'](id),goodJob.id)
+    await p.waitForFunction(id=>data.videoProgress?.[id]?.phase==='partial',goodJob.id)
+    await p.evaluate(id=>studio['open-job'](id,true),goodJob.id)
+    await p.waitForFunction(id=>data.videoProgress?.[id]?.stage==='processing',goodJob.id)
     await p.locator('#jobs .sync-stage[data-phase=ready]').waitFor()
     await p.locator('#jobs .sync-stage[data-phase=partial]').waitFor()
     const state = await p.evaluate(() => studio.snapshot())
@@ -59,6 +67,17 @@ async function run() {
     assert.equal(result.jobs.find(j=>j.id===ok.id).status,'waiting')
     assert.deepEqual(await app.evaluate(()=>globalThis.batchUploads),{[accounts[0].id]:1})
     for (const w of app.windows().filter(w => w.url().includes('/creator-micro/content/upload'))) await w.close()
+    await p.evaluate(id=>studio['open-job'](id,true),ok.id)
+    await p.waitForFunction(id=>data.videoProgress?.[id]?.stage==='recovery',ok.id)
+    assert.equal(await app.evaluate((_,id)=>globalThis.batchUploads[id],accounts[0].id),1)
+    await app.evaluate(({dialog})=>{dialog.showMessageBox=async()=>({response:0})})
+    assert.equal(await p.evaluate(id=>studio['restart-video'](id),ok.id),false)
+    assert.equal(await app.evaluate((_,id)=>globalThis.batchUploads[id],accounts[0].id),1)
+    await app.evaluate(({dialog})=>{dialog.showMessageBox=async()=>({response:1})})
+    await p.evaluate(id=>studio['restart-video'](id),ok.id)
+    await p.waitForFunction(id=>data.videoProgress?.[id]?.phase==='ready',ok.id)
+    assert.equal(await app.evaluate((_,id)=>globalThis.batchUploads[id],accounts[0].id),2)
+    for (const w of app.windows().filter(w => w.url().includes('/creator-micro/content/upload'))) await w.close()
     await p.locator('nav [data-nav=video]').click()
     await p.locator('#targets input[value="' + accounts[1].id + '"]').uncheck()
     await p.fill('#video-tags','共用')
@@ -74,11 +93,12 @@ async function run() {
     assert.equal(await window.locator('textarea').inputValue(),'本人已微调')
     assert.equal(await window.locator('input[type=file][accept="video/mp4"]').evaluate(n=>n.files.length),1)
     await window.locator('textarea').fill('')
-    await p.locator('#jobs [data-action=open]').filter({hasText:'重新带入'}).click()
+    const changedJob=(await p.evaluate(()=>studio.snapshot())).jobs.find(j=>j.accountId===accounts[0].id && j.id!==ok.id)
+    await p.locator('#jobs [data-action=open][data-id="'+changedJob.id+'"]').click()
     await p.getByText('视频、文案和封面已带入，待审核',{exact:true}).waitFor()
     assert.equal(await window.locator('textarea').inputValue(),'平台核对\n#本平台')
-    assert.equal(await app.evaluate((_,account)=>globalThis.batchUploads[account],accounts[0].id),2)
-    console.log('PASS two-account one-click handoff, isolated failure, persistent sync history and undo without resending')
+    assert.equal(await app.evaluate((_,account)=>globalThis.batchUploads[account],accounts[0].id),3)
+    console.log('PASS upload percentage, processing, pause/resume without reupload, recovery guard, cancelled/confirmed restart, wrong-account isolation and personal edits preserved')
   } finally {
     await app.close()
     await fs.rm(profile,{recursive:true,force:true,maxRetries:5,retryDelay:120})

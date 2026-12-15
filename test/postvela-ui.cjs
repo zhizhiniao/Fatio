@@ -29,6 +29,7 @@ async function run() {
     const page=await app.firstWindow()
     await page.waitForSelector('#overview .desk-metrics')
     await page.locator('nav [data-nav=write]').click()
+    await page.locator('.source-other summary').click()
     await page.locator('[data-desk=source-kind][data-key=postvela]').click()
     await app.evaluate(({dialog},root)=>{dialog.showOpenDialog=async()=>({canceled:false,filePaths:[root]})},root)
     await page.locator('[data-desk=bind-source]').click()

@@ -4,7 +4,7 @@ let editorCovers = {},
   artNote = '',
   selectedClip = '',
   pickedKind =
-    ['vault','postvela'].includes(localStorage.getItem('desk-source')) ? localStorage.getItem('desk-source') : 'local'
+    ['vault','hegaozi','local','postvela'].includes(localStorage.getItem('desk-source-v2')) ? localStorage.getItem('desk-source-v2') : 'hegaozi'
 let composerTab = 'pub',
   assistField = '标题',
   assistReader = '第一次接触这个主题的读者',
@@ -23,9 +23,10 @@ function currentCandidate() {
   try { return JSON.parse(localStorage.getItem(candidateKey(draft.id,selectedClip))) } catch { return null }
 }
 const sourceNames = {
-  local: '图文工作台',
-  vault: 'Obsidian 主稿',
-  postvela: 'PostVela 图集',
+  hegaozi: '禾高子成图',
+  vault: 'Obsidian 原文',
+  local: '制作工程',
+  postvela: '禾高子导出图集',
   video: '视频目录'
 }
 const mediaUrl = (type, id) => 'studio-media://' + type + '/' + id
@@ -38,6 +39,10 @@ function resetAssist() {
 function sourceKind() {
   return screen === 'video' ? 'video' : pickedKind
 }
+function sourceChoice(k, command = 'source-kind') {
+  const icon = k === 'hegaozi' || k === 'postvela' ? '<img src="integrations/hegaozi.png" alt="">' : k === 'vault' ? '<img src="integrations/obsidian.svg" alt="">' : '<i data-icon="graphic-workbench"></i>'
+  return '<button class="source-choice" data-desk="'+command+'" data-key="'+k+'" aria-pressed="'+(pickedKind===k)+'">'+icon+'<span>'+sourceNames[k]+'</span></button>'
+}
 async function loadSources() {
   const root = $('source-library'),
     kind = sourceKind(),
@@ -45,37 +50,35 @@ async function loadSources() {
   const links =
     screen === 'video'
       ? ''
-      : Object.entries(sourceNames)
-          .filter(([k]) => k !== 'video')
-          .map(([k, l]) => selectorButton(l, 'source-kind', k, pickedKind))
-          .join('')
+      : ['hegaozi','vault'].map(k => sourceChoice(k)).join('') + '<details class="source-other" '+(['local','postvela'].includes(pickedKind)?'open':'')+'><summary>其他来源</summary>'+['local','postvela'].map(k=>sourceChoice(k)).join('')+'</details>'
   root.innerHTML =
     '<div class="section-row"><h2>' +
     (screen === 'video' ? '视频目录' : '稿件库') +
     '</h2>' +
-    deskButton('绑定', 'bind-source') +
+    deskButton('刷新', 'refresh-source') +
     '</div><div class="source-links">' +
     links +
     '</div><div id="source-items"><small>正在读取目录…</small></div>'
   try {
-    const { root: path, items } = await api['source-list'](kind)
+    const { root: path, items, warnings } = await api['source-list'](kind)
     if (seq !== sourceSeq || kind !== sourceKind()) return
     $('source-items').innerHTML =
-      '<small title="' +
+      '<p class="source-help">' + (kind === 'hegaozi' ? '禾高子中保存后，回到这里选图发布。' : kind === 'vault' ? '用于读取原文与原始配图；分页成图请选禾高子。' : '从已绑定的制作目录读取稿件。') + '</p><div class="source-location"><small title="' +
       escape(path) +
       '">' +
       escape(path || '尚未绑定目录') +
-      '</small>' +
+      '</small>' + deskButton('更换目录', 'bind-source', '', 'plain') + '</div>' +
+      '<small class="source-count">'+items.length+' 份'+(warnings?' · '+warnings+' 份旧记录无法读取':'')+'</small>'+
       items
         .map(
           (i) =>
-            deskButton(i.label, 'load-source', i.key, 'source-item') +
-            (i.draftId && i.draftId === draft.id
+            '<button class="source-item" data-desk="load-source" data-key="'+escape(i.key)+'" title="'+escape(i.label)+'"><strong>'+escape(i.label)+'</strong>'+(kind==='hegaozi'?'<span>'+escape(i.platformLabel)+' · '+i.count+' 张 · '+escape(i.ratio || '')+'</span><small>'+escape(i.updatedAt ? new Date(i.updatedAt).toLocaleString('zh-CN',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'}) : '')+' · '+(i.changed?'有新版':i.draftId?'已导入':'待导入')+'</small>':'')+'</button>' +
+            (kind !== 'hegaozi' && i.draftId && i.draftId === draft.id
               ? deskButton('从磁盘载入新版草稿', 'fresh-source', i.key, 'plain')
               : '')
         )
         .join('') +
-      (items.length ? '' : '<small>暂无可加载的稿件</small>')
+      (items.length ? '' : '<p class="source-help">'+(kind==='hegaozi'?'在禾高子点击「保存图片供发条使用」。若仍无内容，请确认两边使用同一 Obsidian 仓库。':'暂无可加载的稿件')+'</p>')
   } catch (e) {
     if (seq === sourceSeq)
       $('source-items').innerHTML = '<small>' + escape(e.message) + '</small>'
@@ -87,8 +90,8 @@ async function openSource(key, fresh) {
   const kind = sourceKind(),
     originalScreen = screen
   try {
-    if(kind==='postvela') {
-      const pack=await api['postvela-open'](key)
+    if(kind==='postvela' || kind==='hegaozi') {
+      const pack=await api['postvela-open'](kind==='hegaozi'?'hegaozi:'+key:key)
       if(screen!==originalScreen || sourceKind()!==kind)return
       showPostvela(pack)
       return
@@ -113,17 +116,15 @@ async function showMobileSources() {
   const bar =
     (screen === 'video'
       ? ''
-      : ['local', 'vault', 'postvela']
-          .map((k) =>
-            selectorButton(sourceNames[k], 'mobile-source', k, pickedKind)
-          )
+      : ['hegaozi', 'vault', 'local', 'postvela']
+          .map((k) => sourceChoice(k, 'mobile-source'))
           .join('')) + deskButton('绑定目录', 'mobile-bind')
   el.innerHTML = bar + '<p>正在读取目录…</p>'
   let files = ''
   try {
     const source = await api['source-list'](kind)
     files = source.items
-      .map((i) => deskButton(i.label, 'load-source', i.key, 'source-item'))
+      .map((i) => deskButton(i.label + (i.platformLabel ? ' · ' + i.platformLabel + ' · ' + i.count + ' 张' : ''), 'load-source', i.key, 'source-item'))
       .join('')
   } catch (e) {
     files = '<small>' + escape(e.message) + '</small>'
@@ -143,21 +144,22 @@ async function showMobileSources() {
 function showPostvela(pack) {
   const live=pack.pages.filter(p=>p.kind==='live').length
   const gif=pack.pages.filter(p=>p.kind==='gif').length
-  modal('PostVela 图集 · '+pack.pages.length+' 页',
+  modal('禾高子成图 · '+(pack.platformLabel ? pack.platformLabel+' · ' : '')+pack.pages.length+' 张',
     '<div class="postvela-pack"><p>'+live+' 页 Live · '+gif+' 页 GIF · '+(pack.pages.length-live-gif)+' 页静态图</p>'+
     '<h3>'+escape(pack.title)+'</h3>'+
     '<div class="postvela-import">'+deskButton(pack.draftId?'打开已导入的图文稿':'导入为图文稿，去发布','postvela-import',pack.key,'primary')+
-      (pack.draftId?deskButton('从图集重新导入','postvela-reimport',pack.key,'outline'):'')+
+      (pack.draftId?deskButton(pack.changed?'导入新版，保留旧稿':'另存为新稿','postvela-reimport',pack.key,'outline'):'')+
       '<small>按页序导入全部 '+pack.pages.length+' 张图'+(live+gif?'，其中 '+(live+gif)+' 页 '+(live&&gif?'Live / GIF':live?'Live':'GIF')+' 使用静态备用图（网页端不支持动态，保留动态请用手机 App）':'')+'。导入后勾选账号即可加入发布队列。</small></div>'+
     '<div class="postvela-actions">'+deskButton('复制标题','postvela-title',pack.id)+deskButton('复制正文','postvela-body',pack.id)+deskButton('打开素材文件夹','postvela-folder',pack.id)+'</div>'+
-    '<p>Live 请从手机 App 发布：先确认相册的 LIVE 标记及长按播放。每页只选一份，动态页不要选备用 PNG。</p>'+
+    (live?'<p>Live 请从手机 App 发布：先确认相册的 LIVE 标记及长按播放。每页只选一份，动态页不要选备用 PNG。</p>':'')+
     '<details><summary>查看发布文案</summary><p class="postvela-copy">'+escape(pack.body)+'</p></details>'+
-    '<details><summary>三平台发布说明</summary><p>小红书网页不支持 GIF / Live；抖音网页不支持 GIF，Live 网页上传待核实。公众号长文请在 PostVela 公众号预览中同步原 GIF。</p><p class="hint">本页仅核对本地文件。手机相册识别、平台预览与正式发布仍需分别验收。</p><p class="hint">'+escape(pack.folder)+'</p></details>'+
+    '<details><summary>素材来源与发布说明</summary><p>图片按完整页序保留。超过平台单次容量时，请在编辑器中按批次准备。公众号长文请使用禾高子公众号预览。</p><p class="hint">'+escape(pack.sourcePath || pack.folder)+'</p></details>'+
     '<div class="postvela-pages">'+pack.pages.map(p=>'<figure><figcaption>第 '+p.number+' 页 · '+({live:'Live',gif:'GIF',static:'静态图'}[p.kind])+'</figcaption>'+
       (p.kind==='live'?'<video controls muted loop playsinline preload="metadata" poster="'+mediaUrl('image',p.image)+'" src="'+mediaUrl('video',p.preview)+'"></video>':
         '<img loading="lazy" alt="第 '+p.number+' 页" src="'+(p.kind==='gif'?p.preview:mediaUrl('image',p.image))+'">')+'</figure>').join('')+'</div></div>')
 }
 function showComposer() {
+  prepareComposeWorkbench()
   const video = screen === 'video'
   $('video-tag-field').hidden = !video
   $('body-label').textContent = video ? '简介' : '正文'
@@ -171,6 +173,7 @@ function showComposer() {
 function selectVideo(id) {
   if (!videoIds.includes(id)) return
   selectedClip = id
+  loadVariant()
   updateVideoPreview()
   renderAssistPane()
 }
@@ -204,8 +207,7 @@ function showSelectedCover() {
   const targets = [...$('targets').querySelectorAll('input:checked')].map(el => accountById(el.value)?.platform)
   const slots = Object.entries(catalog).filter(([p, spec]) => spec.coverSlots && (!targets.length || targets.includes(p)))
   const caption = key => slots.filter(([platform,spec]) => {
-    const preferred = variants[platform]?.cover
-    return preferred && !spec.coverSlots[preferred] ? key === preferred : Object.values(spec.coverSlots).includes(key)
+    return Object.values(spec.coverSlots).includes(key)
   }).map(([,spec]) => spec.label).join(' · ')
   const entries = Object.entries(data.coverSizes || {}).filter(([key]) => caption(key) || (!slots.length && formats[key]))
   $('cover-formats').innerHTML = entries.map(([key, {label,width,height}]) =>
@@ -438,7 +440,7 @@ function context() {
       ? editorCovers[selectedClip]
         ? [editorCovers[selectedClip]]
         : []
-      : [...imageIds],
+      : articleSelection().assets,
     platforms: localValues().targets.map(
       (id) => platforms[accountById(id).platform]
     ),
@@ -544,7 +546,7 @@ function renderAssistPane() {
   $('assist-pane').innerHTML =
     '<div class="section-row"><h2>' +
     (risk ? '发布前复核' : '改稿助手') +
-    '</h2><small>本机 Codex</small></div>' +
+    '</h2><small>运营文案模型</small></div>' +
     (!risk
       ? '<div class="desk-switch">' +
         fields
@@ -556,13 +558,13 @@ function renderAssistPane() {
         escape(assistGoal) +
         '"></label>'
       : '') +
-    '<p class="hint">点击后，当前文案和最多 8 张配图会交给本机 Codex 使用的模型。' +
+    '<p class="hint">点击后，当前文案和最多 8 张配图会交给设置中的运营文案模型。未配置服务时沿用本机 Codex。' +
     (screen === 'video'
       ? '视频审核只包含文案和所选封面，画面和音轨需自行复核。'
       : '') +
     '</p>' +
     deskButton(
-      generating ? '正在等待 Codex…' : risk ? 'AI 复核本稿' : '生成修改建议',
+      generating ? '正在等待模型…' : risk ? 'AI 复核本稿' : '生成修改建议',
       'generate',
       '',
       'primary'
@@ -644,18 +646,21 @@ function applyAdvice() {
     lastEdit = { id: el.id, before: el.value, after: r.text }
     el.value = r.text
   } else {
-    const before = [...imageIds],
+    const before = screen === 'video' ? [...imageIds] : articleSelection().assets,
       old = artNote
     if (
       field === '配图' &&
       r.order.length === before.length &&
       new Set(r.order).size === before.length &&
       r.order.every((n) => Number.isInteger(n) && n > 0 && n <= before.length)
-    )
-      imageIds = r.order.map((n) => before[n - 1])
+    ) {
+      const ordered = r.order.map((n) => before[n - 1])
+      if (screen === 'video') imageIds = ordered
+      else setArticleSelection(ordered,articleSelection().coverId)
+    }
     artNote = r.text.slice(0, 8000)
     if (field === '封面') $('cover-idea').value = artNote.slice(0,4000)
-    lastEdit = { before, after: [...imageIds], note: old, endNote: artNote }
+    lastEdit = { before, after: screen === 'video' ? [...imageIds] : articleSelection().assets, scope:articleScope, cover:articleSelection().coverId, note: old, endNote: artNote }
     renderImages()
   }
   suggestion = null
@@ -672,11 +677,13 @@ function undoAdvice() {
     el.value = lastEdit.before
   } else {
     if (
-      JSON.stringify(imageIds) !== JSON.stringify(lastEdit.after) ||
+      JSON.stringify(screen === 'video' ? imageIds : articleSelection().assets) !== JSON.stringify(lastEdit.after) ||
+      (screen !== 'video' && articleScope !== lastEdit.scope) ||
       artNote !== lastEdit.endNote
     )
       throw Error('素材已变化')
-    imageIds = lastEdit.before
+    if (screen === 'video') imageIds = lastEdit.before
+    else setArticleSelection(lastEdit.before,lastEdit.cover)
     artNote = lastEdit.note
     renderImages()
   }
@@ -715,6 +722,8 @@ function showArt(index = 0) {
   )
 }
 async function composerAction(cmd, id) {
+  if (cmd.startsWith('article-') && await articleMediaAction(cmd,id)) return
+  if (cmd === 'refresh-source') { await loadSources(); return }
   if (cmd === 'postvela-import' || cmd === 'postvela-reimport') {
     await save()
     const d = await api['postvela-draft'](id, cmd === 'postvela-reimport')
@@ -734,7 +743,7 @@ async function composerAction(cmd, id) {
   if (cmd === 'fresh-source') await openSource(id, true)
   if (cmd === 'mobile-source') {
     pickedKind = id
-    localStorage.setItem('desk-source', id)
+    localStorage.setItem('desk-source-v2', id)
     await showMobileSources()
   }
   if (cmd === 'mobile-bind') {
@@ -746,7 +755,7 @@ async function composerAction(cmd, id) {
   }
   if (cmd === 'source-kind') {
     pickedKind = id
-    localStorage.setItem('desk-source', id)
+    localStorage.setItem('desk-source-v2', id)
     await loadSources()
   }
   if (cmd === 'load-source') await openSource(id, false)
@@ -828,8 +837,9 @@ async function composerAction(cmd, id) {
     if (dialog.open) dialog.close()
     renderAssistPane()
   }
-  if (cmd === 'lead-art' && imageIds.includes(id)) {
-    imageIds = [id, ...imageIds.filter((x) => x !== id)]
+  if (cmd === 'lead-art' && articleSelection().assets.includes(id)) {
+    const selection=articleSelection()
+    setArticleSelection([id,...selection.assets.filter(x=>x!==id)],id)
     dialog.close()
     renderImages()
     dirty()
@@ -837,7 +847,7 @@ async function composerAction(cmd, id) {
   }
   if (cmd === 'review-art' || cmd === 'art') showArt(Number(id) || 0)
   if (cmd === 'remove-art') {
-    imageIds = imageIds.filter((k) => k !== id)
+    removeArticleImage(id)
     dialog.close()
     renderImages()
     dirty()
@@ -877,4 +887,9 @@ document.addEventListener('DOMContentLoaded', () => {
     if (e.target.id === 'assist-reader') assistReader = e.target.value
     if (e.target.id === 'assist-goal') assistGoal = e.target.value
   })
+})
+
+let sourceFocusAt = 0
+window.addEventListener('focus', () => {
+  if (['write','video'].includes(screen) && !sourceBusy && Date.now() - sourceFocusAt > 3000) { sourceFocusAt = Date.now(); void loadSources() }
 })

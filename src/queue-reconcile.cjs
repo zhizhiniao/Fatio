@@ -1,10 +1,11 @@
 const { receiptUrl } = require('./platforms.cjs')
 const { platforms } = require('./catalog.cjs')
 
-const eligible = new Set(['douyin', 'xhs', 'kuaishou', 'wechat', 'bilibili', 'tiktok'])
+const eligible = new Set(['instagram', 'youtube', 'douyin', 'xhs', 'kuaishou', 'wechat', 'bilibili', 'tiktok'])
 const published = new Set(['已发布', '已发表', '仅自己可见', '仅好友可见'])
 const day = 86400000
 const compact = value => String(value || '').normalize('NFKC').replace(/[\s\u200b]+/gu, '')
+const startAt=job=>Math.max(job.created,job.due,job.platformSchedule?JSON.parse(job.platformSchedule).at-60000:0)
 
 function copyMatches(job, item) {
   const title = compact(job.title), body = compact(job.body)
@@ -19,6 +20,12 @@ function copyMatches(job, item) {
 }
 
 function compatibleWork(job, item) {
+  if(job.platform==='instagram'){
+    try{return !!job.videoId&&require('./platform-data.cjs').canonicalId('instagram',receiptUrl({platform:'instagram'},item.url))===item.itemId}catch{return false}
+  }
+  if (job.platform === 'youtube') {
+    try { return !!job.videoId && require('./platform-data.cjs').canonicalId('youtube', require('./platforms.cjs').receiptUrl({platform:'youtube'},item.url)) === item.itemId } catch { return false }
+  }
   if (job.platform !== 'bilibili' && job.platform !== 'tiktok') return true
   let path
   try { path = new URL(item.url).pathname } catch { return false }
@@ -35,10 +42,10 @@ function publicationMatches(jobs, items, now = Date.now()) {
         if (job.receipt === item.itemId) edges.push({ job, item, receipt: true })
         continue
       }
-      const start = Math.floor(Math.max(job.created, job.due) / 1000)
+      const start = Math.floor(startAt(job) / 1000)
       if (!Number.isSafeInteger(item.publishedAt) || item.publishedAt < start ||
           item.publishedAt > Math.floor(now / 1000) || item.publishedAt > start + 7 * day / 1000) continue
-      if (copyMatches(job, item)) edges.push({ job, item })
+      if (copyMatches(job, item)) edges.push({ job, item, receipt: false })
     }
   }
   // Resolve an exact receipt first; text matches must be unique in both directions.
@@ -75,7 +82,7 @@ class QueueReconciler {
     const accounts = [...new Set(pending.map(j => j.accountId))]
     const outcomes = await Promise.all(accounts.map(async id => {
       const previous = this.results.get(id)
-      if (!force && previous && Date.now() < previous.next) return previous
+      if (!force && previous && Date.now() < previous.next) return { ...previous, count: 0 }
       const platform = pending.find(j => j.accountId === id).platform
       let result
       try {
@@ -96,7 +103,7 @@ class QueueReconciler {
     const account = this.store.account(accountId)
     const items = new Map(), cursors = new Set()
     let cursor = '0'
-    const oldest = Math.floor(Math.min(...jobs.map(j => Math.max(j.created, j.due))) / 1000)
+    const oldest = Math.floor(Math.min(...jobs.map(startAt)) / 1000)
     while (cursor != null) {
       if (cursors.has(cursor) || cursors.size >= 12) throw Error('作品分页未能完整核对，请在任务详情选择本人作品')
       cursors.add(cursor)
@@ -110,12 +117,18 @@ class QueueReconciler {
     const current = this.pending().filter(j => j.accountId === accountId)
     const matches = publicationMatches(current, [...items.values()])
     let count = 0
-    for (const { job, item } of matches) {
+    for (const { job, item, receipt } of matches) {
       const url = receiptUrl(account, item.url)
       const known = this.store.db.prepare('SELECT jobId FROM native_works WHERE accountId=? AND itemId=?').get(accountId, item.itemId)
-      if (known?.jobId && known.jobId !== job.id) continue
+      if (known && (!receipt || (known.jobId && known.jobId !== job.id))) continue
       const uid = account.platform === 'douyin' ? this.library.binding(accountId)?.uid : undefined
       const rows = this.library.writeItems(accountId, [{ ...item, url }], uid)
+      // A unique text match belongs in the account's manual picker only.
+      // It cannot supply proof of which job (or video) was actually submitted.
+      if (!receipt) {
+        this.onChange()
+        continue
+      }
       const work = rows.find(w => w.itemId === item.itemId)
       this.library.link(job.id, work.id, '官方后台自动核对')
       count++

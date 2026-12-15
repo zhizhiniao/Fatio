@@ -2,6 +2,7 @@ const { setTimeout: delay } = require('node:timers/promises')
 const { platforms } = require('./catalog.cjs')
 const { enterEditor } = require('./wechat-studio.cjs')
 const { fillDraft } = require('./douyin-window.cjs')
+const { selectTopics } = require('./video-topics.cjs')
 
 const graphicPlatforms = new Set(['douyin', 'xhs', 'kuaishou', 'wechat'])
 function graphicRoute(platform, raw) {
@@ -148,13 +149,18 @@ function installGraphicEditor({ win, account, job, label, menu, verify, getFiles
             if (!pending() || wc.getURL() !== href) continue
             const result = await execute(fillDraft, { title: job.title, body: job.body }, platform, true)
             if (result?.complete) {
+              await selectTopics({wc,platform,href,expected:job.body,pending})
               await delay(350)
               if (!pending() || wc.getURL() !== href) continue
               const final = await execute(inspectGraphic, platform)
               const text = await execute(fillDraft, { title: job.title, body: job.body }, platform, true, true)
               if (final?.count === expected && !final.progress && !final.warning && text?.complete) {
                 finished = true
-                report('已就绪 · ' + expected + ' 张配图及文案已核对，请手动发布')
+                const checked=await selectTopics({wc,platform,href,expected:job.body,pending,readOnly:true})
+                report('已就绪 · ' + expected + ' 张配图及文案已核对，请手动发布' +
+                  (checked.missing.length?' · 话题待核对：'+checked.missing.join('、'):
+                    checked.requested.length?' · 已核对话题 '+checked.picked.length+'/'+checked.requested.length:'') +
+                  (checked.duplicates.length?' · 重复话题待核对：'+checked.duplicates.join('、'):''))
                 return
               }
             }
@@ -171,7 +177,7 @@ function installGraphicEditor({ win, account, job, label, menu, verify, getFiles
     } finally { running = false }
   }
   wc.once('did-finish-load', run)
-  menu.push({ label: '重新检查本稿', click: run })
+  menu.push({ label: '重新检查本稿', click: () => { finished=false;return run() } })
 }
 
 module.exports = { graphicPlatforms, graphicRoute, installGraphicEditor }

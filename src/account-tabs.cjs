@@ -2,6 +2,7 @@ const { WebContentsView, session, screen } = require('electron')
 const { ChannelsWindow } = require('./channels-window.cjs')
 const { platforms } = require('./platforms.cjs')
 const { installAccountNavigation } = require('./account-navigation.cjs')
+const { accountSession } = require('./account-session.cjs')
 
 // Only the trusted local renderer can position a tab. Remote pages have no preload or IPC.
 class AccountTabs {
@@ -85,9 +86,7 @@ class AccountTabs {
       return
     }
     if (!v) {
-      const profile = session.fromPartition('persist:ja-' + account.id)
-      profile.setPermissionRequestHandler((_wc, _p, cb) => cb(false))
-      profile.setPermissionCheckHandler(() => false)
+      const profile = accountSession(session, 'persist:ja-' + account.id)
       v = new WebContentsView({
         webPreferences: {
           session: profile,

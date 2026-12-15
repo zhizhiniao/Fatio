@@ -1,4 +1,14 @@
 const platforms = {
+  instagram: {
+    label:'Instagram',mark:'IG',hint:'Instagram 用户名或数字ID',
+    home:'https://www.instagram.com/',domains:['instagram.com'],video:'https://www.instagram.com/'
+  },
+  youtube: {
+    label: 'YouTube', mark: 'YT', hint: '频道 ID（UC 开头）',
+    home: 'https://studio.youtube.com/', domains: ['youtube.com', 'youtu.be'],
+    externalOrigins: ['https://accounts.google.com'],
+    video: 'https://studio.youtube.com/'
+  },
   douyin: {
     label: '抖音',
     mark: '抖',
@@ -107,15 +117,18 @@ function publicCatalog() {
       key,
       {
         label: p.label,
+        region: ['instagram', 'youtube', 'tiktok', 'x'].includes(key) ? 'overseas' : 'domestic',
         mark: p.mark,
         hint: p.hint,
         article: !!p.article,
         video: !!p.video,
         coverSlots: require('./cover-profiles.cjs').profiles[key],
-        login: ['douyin', 'xhs', 'kuaishou', 'bilibili', 'tiktok', 'wechat', 'channels'].includes(
+        login: ['instagram', 'youtube', 'douyin', 'xhs', 'kuaishou', 'bilibili', 'tiktok', 'wechat', 'channels'].includes(
           key
         ),
         syncWorks: [
+          'instagram',
+          'youtube',
           'douyin',
           'xhs',
           'kuaishou',

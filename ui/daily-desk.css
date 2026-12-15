@@ -1,0 +1,39 @@
+#today-action { max-width:1740px; margin-inline:auto; }
+.day-demo { color:var(--muted); font-size:12px; margin-bottom:9px; }
+.day-focus { border:1px solid var(--line); border-radius:15px; background:var(--paper); overflow:hidden; margin:0 0 24px; }
+.day-main, .day-cta, .day-row, .ev-head, .ev-footer { display:flex; align-items:center; gap:12px; justify-content:space-between; }
+.day-main { padding:19px 22px 21px; gap:20px; flex-wrap:wrap; background:linear-gradient(110deg,color-mix(in srgb,var(--accent) 9%,var(--paper)),var(--paper) 78%); }
+.day-kicker { color:var(--accent-dark); display:flex; align-items:center; gap:7px; font-size:13px; }
+.day-kicker::before { content:''; width:8px; height:8px; background:var(--accent); border-radius:50%; }
+.day-main h2 { margin:7px 0 6px; color:var(--ink); font-size:clamp(19px,1.65vw,26px); line-height:1.4; letter-spacing:-.02em; }
+.day-main p, .day-row small, #evidence-status, #evidence-quote { color:var(--muted); margin:0; font-size:13px; line-height:1.65; }
+.day-main>div:first-child, .day-row>div { min-width:0; flex:1 1 340px; }
+.day-main h2, .day-main p, .day-row strong, .day-row small { display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; overflow-wrap:anywhere; }
+.day-cta { flex-wrap:wrap; gap:8px; }
+.day-cta button { padding:9px 16px; min-height:40px; }
+.day-prior { display:flex; align-items:center; gap:14px; padding:10px 22px; border-top:1px solid var(--line); font-size:13px; line-height:1.6; }
+.day-prior span { overflow:hidden; display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow-wrap:anywhere; }
+.day-prior b { color:var(--green); }
+.day-prior button { flex-shrink:0; min-height:28px; font-size:12px; padding:3px 10px; }
+.day-row { padding:11px 22px; border-top:1px solid var(--line); font-size:14px; }
+.day-row button { flex-shrink:0; }
+.day-row strong { font-weight:550; margin-bottom:4px; }
+.day-history { margin:-4px 0 18px; font-size:13px; color:var(--muted); }
+.day-history summary, #evidence-related summary { cursor:pointer; padding:5px 0; }
+.day-list, .day-history[open] { max-height:320px; overflow:auto; }
+#evidence-editor { width:min(540px,94vw); max-height:90vh; padding:0; background:var(--paper); color:var(--ink); border:1px solid var(--line); border-radius:16px; }
+#evidence-form { display:grid; padding:22px 24px; gap:13px; }
+#evidence-form h2 { margin:0; font-size:21px; line-height:1.45; overflow-wrap:anywhere; }
+#evidence-form label { font-size:14px; font-weight:550; display:grid; gap:6px; }
+#evidence-form textarea { min-height:64px; height:auto; max-height:32vh; font-size:14px; resize:vertical; line-height:1.6; padding:10px; width:100%; font-weight:400; }
+#evidence-quote { border-left:2px solid var(--accent); padding-left:10px; max-height:92px; overflow:auto; overflow-wrap:anywhere; }
+#evidence-quote:empty,#evidence-related:empty,.rd-notes:empty { display:none; }
+#evidence-related { color:var(--muted); font-size:13px; }
+#evidence-related details>div { padding:10px 0; border-top:1px solid var(--line); overflow-wrap:anywhere; }
+#evidence-related p,.rd-notes p { white-space:pre-wrap; overflow-wrap:anywhere; }
+#evidence-form .ev-head { color:var(--accent-dark); font-size:13px; }
+.ev-footer button { flex-shrink:0; }
+.rd-notes { font-size:13px; margin:9px 0; }
+.rd-notes b { color:var(--ink); }
+.rd-follow-buttons .primary,.rd-notes button { font-size:13px; padding:6px 12px; }
+.rd-notes p { padding:5px 9px; background:var(--canvas); border-radius:6px; max-height:160px; overflow:auto; }

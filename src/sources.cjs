@@ -3,7 +3,7 @@ const path = require('node:path')
 const { importFiles } = require('./media.cjs')
 const { importVideos } = require('./videos.cjs')
 
-const kinds = ['local', 'vault', 'video', 'postvela']
+const kinds = ['local', 'vault', 'video', 'postvela', 'hegaozi']
 const images = /\.(?:png|jpe?g|webp)$/i
 const movies = /\.(?:mp4|m4v|mov|webm)$/i
 const byName = (a, b) => a.localeCompare(b, 'zh-CN', { numeric: true })
@@ -73,23 +73,23 @@ class Sources {
     this.db.exec(
       'CREATE TABLE IF NOT EXISTS source_roots(kind TEXT PRIMARY KEY,path TEXT NOT NULL); CREATE TABLE IF NOT EXISTS source_drafts(kind TEXT NOT NULL,file TEXT NOT NULL,draftId TEXT NOT NULL REFERENCES drafts(id),PRIMARY KEY(kind,file))'
     )
+    this.db.exec('CREATE TABLE IF NOT EXISTS source_revisions(kind TEXT NOT NULL,file TEXT NOT NULL,revision TEXT NOT NULL,PRIMARY KEY(kind,file))')
   }
   root(kind) {
     if (!kinds.includes(kind)) throw Error('无效的稿件来源')
     if (kind === 'postvela') return this.root('local')
+    if (kind === 'hegaozi') return this.root('vault')
     const row = this.db
       .prepare('SELECT path FROM source_roots WHERE kind=?')
       .get(kind)
     if (row) return row.path
     if (process.env.FATIO_TEST_DATA || process.env.JASTUDIO_TEST_DATA) return ''
-    return {
-      local: 'K:\\02图文公众号',
-      vault: '\\\\DXP4800PLUS-JY\\Obsidian\\思钱想厚',
-      video: ''
-    }[kind]
+    const fallback = require('./local-defaults.cjs').roots?.[kind]
+    return typeof fallback === 'string' && path.isAbsolute(fallback) ? fallback : ''
   }
   bind(kind, p) {
     if (kind === 'postvela') kind = 'local'
+    if (kind === 'hegaozi') kind = 'vault'
     this.root(kind)
     this.catalogs.delete(kind)
     this.db
@@ -101,6 +101,16 @@ class Sources {
   async list(kind) {
     const root = this.root(kind)
     if (!root) return { root, items: [] }
+    if (kind === 'hegaozi') {
+      const result = await require('./hegaozi.cjs').list(root)
+      for (const item of result.items) {
+        const identity = path.join(root, item.identity)
+        item.draftId = this.db.prepare('SELECT draftId FROM source_drafts WHERE kind=? AND file=?').get(kind, identity)?.draftId
+        item.changed = !!item.draftId && this.db.prepare('SELECT revision FROM source_revisions WHERE kind=? AND file=?').get(kind, identity)?.revision !== item.revision
+      }
+      if (this.root(kind) === root) this.catalogs.set(kind, { root, keys: new Set(result.items.map(i => i.key)) })
+      return { root, ...result }
+    }
     let base = root
     if (kind === 'vault' && (await directory(path.join(root, '04_图文工作台'))))
       base = path.join(root, '04_图文工作台')
@@ -200,6 +210,16 @@ class Sources {
     return { root, file }
   }
   async openPostvela(key) {
+    if (key.startsWith('hegaozi:')) {
+      const nativeKey = key.slice(8), root = this.root('hegaozi')
+      await this.list('hegaozi')
+      if (!this.catalogs.get('hegaozi')?.keys.has(nativeKey)) throw Error('稿件已更新，请刷新禾高子成图列表')
+      const pack = await require('./hegaozi.cjs').inspect(root, nativeKey)
+      pack.key = key
+      pack.draftId = this.db.prepare('SELECT draftId FROM source_drafts WHERE kind=? AND file=?').get('hegaozi', path.join(root, pack.identity))?.draftId || null
+      pack.changed = !!pack.draftId && this.db.prepare('SELECT revision FROM source_revisions WHERE kind=? AND file=?').get('hegaozi', path.join(root, pack.identity))?.revision !== pack.revision
+      return pack
+    }
     const { root, file } = await this.sourceFile('postvela', key)
     const pack = await require('./postvela.cjs').inspect(root, path.dirname(file))
     pack.key = key
@@ -210,13 +230,31 @@ class Sources {
   }
   /** 图集转为普通图文稿：按页序导入备用 PNG（Live / GIF 页用其静态图），再次导入复用同一草稿。 */
   async postvelaDraft(key, fresh = false) {
+    if (key.startsWith('hegaozi:')) {
+      const pack = await this.openPostvela(key), file = path.join(this.root('hegaozi'), pack.identity)
+      if (pack.draftId && !fresh) return this.store.draft(pack.draftId)
+      const packs = await require('./hegaozi.cjs').related(this.root('hegaozi'),key.slice(8),pack)
+      const covers = await require('./article-cover-source.cjs').discover(this.root('hegaozi'),pack.sourcePath,this.root('local'))
+      return this.store.atomic(() => {
+        const prior = this.db.prepare('SELECT draftId FROM source_drafts WHERE kind=? AND file=?').get('hegaozi', file)
+        if (prior && !fresh) return this.store.draft(prior.draftId)
+        const mapping = {xiaohongshu:'xhs','x-post':'x',douyin:'douyin',channels:'channels'}, media = {}
+        for(const p of packs) media[mapping[p.platform]] = importFiles(this.store,p.pages.map(p=>p.image),this.nativeImage,true)
+        const assets = media[mapping[pack.platform]], coverIds = importFiles(this.store,covers.items.map(c=>c.file),this.nativeImage,true)
+        const articleMedia = require('./article-cover-source.cjs').assign({assets},covers.items,coverIds,media)
+        const draft = this.store.save({ kind: 'article', title: pack.title, body: pack.body, assets, articleMedia, publishMeta:{type:'hegaozi',platform:mapping[pack.platform]}, videos: [], targets: [], xText: packs.find(p=>p.platform==='x-post')?.body || '' })
+        this.db.prepare('INSERT OR REPLACE INTO source_drafts VALUES(?,?,?)').run('hegaozi', file, draft.id)
+        this.db.prepare('INSERT OR REPLACE INTO source_revisions VALUES(?,?,?)').run('hegaozi', file, pack.revision)
+        return draft
+      })
+    }
     const { root, file } = await this.sourceFile('postvela', key)
     const old = this.db
       .prepare('SELECT draftId FROM source_drafts WHERE kind=? AND file=?')
       .get('postvela', file)
     if (old && !fresh) return this.store.draft(old.draftId)
     const pack = await require('./postvela.cjs').inspect(root, path.dirname(file))
-    if (!pack.title && !pack.body) throw Error('发布文案为空，请先在 PostVela 填写标题和正文')
+    if (!pack.title && !pack.body) throw Error('发布文案为空，请先在 禾高子 填写标题和正文')
     const assets = importFiles(this.store, pack.pages.map((p) => p.image), this.nativeImage)
     return this.store.atomic(() => {
       const prior = this.db
@@ -236,12 +274,26 @@ class Sources {
       return draft
     })
   }
+  async attachArticleCovers(id, revision) {
+    const draft = this.store.draft(id)
+    if (draft.kind !== 'article' || draft.revision !== revision) throw Error('稿件已改变，请重新打开')
+    const source = this.db.prepare("SELECT file FROM source_drafts WHERE kind='hegaozi' AND draftId=?").get(id)
+    if (!source) throw Error('此稿未关联禾高子来源，可用「导入封面」手动设置各平台图片')
+    const root = this.root('hegaozi'), relative = path.relative(root,source.file).replace(/#[^#]+$/,'')
+    const covers = await require('./article-cover-source.cjs').discover(root,relative,this.root('local'))
+    if (!covers.items.length) throw Error(covers.warnings.join('；') || '未找到平台封面清单，可用「导入封面」手动选择')
+    return this.store.atomic(() => {
+      if(this.store.draft(id).revision !== revision) throw Error('稿件已编辑，未改动当前配图')
+      const ids = importFiles(this.store,covers.items.map(c=>c.file),this.nativeImage,true)
+      return { draft:this.store.save({...draft,articleMedia:require('./article-cover-source.cjs').assign(draft,covers.items,ids)}), count:ids.length }
+    })
+  }
   async load(kind, key, fresh = false) {
-    if (kind === 'postvela') throw Error('请在 PostVela 图集中检查动态素材')
+    if (kind === 'postvela') throw Error('请在 禾高子 图集中检查动态素材')
     const { root, file } = await this.sourceFile(kind, key)
     const raw = kind === 'video' ? '' : visibleMarkdown(await readText(file))
     if (/!\[\[[^\]]+\.gif(?:\|[^\]]*)?\]\]|!\[[^\]]*\]\([^)]*\.gif(?:[?#][^)]*)?\)/i.test(raw))
-      throw Error('原稿含 GIF 动图，直接导入会丢失动态。请在 PostVela 导出图集后，选择「PostVela 图集」检查；公众号长文请使用 PostVela 公众号预览。')
+      throw Error('原稿含 GIF 动图，直接导入会丢失动态。请在 禾高子 导出图集后，选择「禾高子 图集」检查；公众号长文请使用 禾高子 公众号预览。')
     const old = this.db
       .prepare('SELECT draftId FROM source_drafts WHERE kind=? AND file=?')
       .get(kind, file)

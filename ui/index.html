@@ -18,24 +18,48 @@
     <link rel="stylesheet" href="fusion.css" />
     <link rel="stylesheet" href="polish.css" />
     <link rel="stylesheet" href="updates.css" />
-  </head>
+    <link rel="stylesheet" href="preferences.css" />
+    <link rel="stylesheet" href="settings-panels.css" />
+    <link rel="stylesheet" href="content-reviews.css" />
+    <link rel="stylesheet" href="queue-workbench.css" />
+    <link rel="stylesheet" href="compose-workbench.css" />
+    <link rel="stylesheet" href="data-trend.css" />
+    <link rel="stylesheet" href="data-workbench.css" />
+    <link rel="stylesheet" href="benchmarks.css" />
+    <link rel="stylesheet" href="radar.css" />
+    <link rel="stylesheet" href="radar-opportunity.css" />
+    <link rel="stylesheet" href="daily-desk.css" />
+  <link rel="stylesheet" href="conversion.css"><script src="conversion-view.js"></script><link rel="stylesheet" href="production/topic-flow.css"><link rel="stylesheet" href="production/workspace.css"><link rel="stylesheet" href="position-profile.css"></head>
   <body>
     <aside class="sidebar">
       <div class="brand" aria-label="发条 Fatio" title="发条 Fatio">
         <img class="mark" src="fatio.svg" width="35" height="35" alt="" />
         <strong>发条 <span>Fatio</span></strong>
       </div>
-      <nav aria-label="主导航">
-        <button data-nav="home" title="工作台" class="active"><i data-icon="home"></i><span class="rail-name">工作台</span></button>
-        <button data-nav="accounts" title="账号"><i data-icon="users-round"></i><span class="rail-name">账号</span></button>
-        <button data-nav="write" title="发图文"><i data-icon="square-pen"></i><span class="rail-name">发图文</span></button>
-        <button data-nav="video" title="发视频"><i data-icon="film"></i><span class="rail-name">发视频</span></button>
-        <button data-nav="data" title="数据"><i data-icon="charts"></i><span class="rail-name">数据</span></button>
+      <div class="stage-switch" role="group" aria-label="工作板块">
+        <button data-stage="operations" aria-pressed="true">运营</button>
+        <button data-stage="production" aria-pressed="false">创作</button>
+      </div>
+      <nav aria-label="主导航" data-stage-nav="operations">
+        <button data-nav="home" title="工作台" class="active"><svg aria-hidden="true" class="rail-icon" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="10" rx="2"/><rect x="14" y="3" width="7" height="6" rx="2"/><rect x="3" y="17" width="7" height="4" rx="1.5"/><rect class="tone" x="14" y="13" width="7" height="8" rx="2"/></svg><span class="rail-name">工作台</span></button>
+        <button data-nav="accounts" title="账号"><svg aria-hidden="true" class="rail-icon" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="4"/><path d="M2 20v-1a6 5 0 0 1 6-5h2a6 5 0 0 1 6 5v1"/><path class="tone" d="M16 4.5a3.6 3.6 0 0 1 0 7M18 14.5Q22 16 22 20"/></svg><span class="rail-name">账号</span></button>
+        <button data-nav="write" title="发图文"><svg aria-hidden="true" class="rail-icon" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M7 14.5h10M7 18h6"/><path class="tone" d="m6.5 11 3.2-3.2 2.4 2.3 2-1.9 3.4 2.8"/><circle cx="15.9" cy="6.3" r="1" fill="currentColor" stroke="none"/></svg><span class="rail-name">发图文</span></button>
+        <button data-nav="video" title="发视频"><svg aria-hidden="true" class="rail-icon" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="4"/><path class="solid" d="M9.5 8.7q0-1.1 1-.6l5.5 3.3q1 .6 0 1.2l-5.5 3.3q-1 .5-1-.6Z"/></svg><span class="rail-name">发视频</span></button>
+        <button data-nav="data" title="数据"><svg aria-hidden="true" class="rail-icon" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20v-5m5 5v-8m5 8v-5m5 5v-9" stroke-width="2.7"/><path class="tone" d="m3.5 10 5-4 5 3 7-6m-4 0h4v4"/></svg><span class="rail-name">数据</span></button>
         <button data-nav="queue" title="发布队列">
-          <i data-icon="layers-2"></i><span class="rail-name">发布队列</span><span id="pending"></span>
+          <svg aria-hidden="true" class="rail-icon" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h17M3 11h7M3 17h4"/><circle class="tone" cx="16.5" cy="15.5" r="5.5"/><path d="M16.5 12.7v3l2 1.2"/></svg><span class="rail-name">发布队列</span><span id="pending"></span>
         </button>
       </nav>
-      <div class="updates-controls"><button id="update-check" class="update-check" title="检查更新"><small id="update-current"></small><span id="update-check-label">检查更新</span></button></div>
+      <nav aria-label="创作导航" data-stage-nav="production" hidden>
+        <button data-nav="benchmarks" title="对标博主"><svg aria-hidden="true" class="rail-icon" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 17c0-3-3.5-3.9-3.5-8a6.5 6.5 0 0 1 13 0c0 4.1-3.5 5-3.5 8ZM10 21h4"/><path class="tone" d="M12 16.5v-5L10 9.3m2 2.2 2-2.2"/></svg><span class="rail-name">灵感</span></button>
+        <button data-nav="radarstd" title="定位"><svg aria-hidden="true" class="rail-icon" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.5"/><path class="tone" d="m16.8 7.2-3 6.6-6.6 3 3-6.6Z"/><path class="solid" d="m16.8 7.2-3 6.6-3.6-3.6Z"/></svg><span class="rail-name">定位</span></button>
+        <button data-nav="radar" title="选题雷达"><svg aria-hidden="true" class="rail-icon" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.5a9.5 9.5 0 1 0 9.5 9.5M12 7a5 5 0 1 0 5 5"/><path class="tone" d="m12 12 8-8"/><circle class="solid" cx="12" cy="12" r="1.8"/><circle class="solid" cx="5.3" cy="18.7" r="2"/></svg><span class="rail-name">选题雷达</span></button>
+        <button data-nav="shortlist" title="选题池"><svg aria-hidden="true" class="rail-icon" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h5l1.8 3h4.4l1.8-3h5v6a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3Z"/><path class="tone" d="M5 9V7h14v2M8 3h8"/></svg><span class="rail-name">选题池</span></button>
+        <button data-nav="concept" title="文案构思"><svg aria-hidden="true" class="rail-icon" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="2.5" width="8" height="6" rx="2"/><path d="M12 9v3m-6 3v-3h12v3"/><g class="tone"><rect x="2.5" y="15.5" width="7" height="6" rx="1.8"/><rect x="14.5" y="15.5" width="7" height="6" rx="1.8"/></g></svg><span class="rail-name">文案构思</span></button>
+        <button data-nav="manuscript" title="写文案"><svg aria-hidden="true" class="rail-icon" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4H6a3 3 0 0 0-3 3v11a3 3 0 0 0 3 3h11a3 3 0 0 0 3-3v-6"/><path class="tone" d="m8 17 1-5 9-9a2.83 2.83 0 0 1 4 4l-9 9-5 1Zm8-11 4 4"/></svg><span class="rail-name">写文案</span></button>
+      </nav>
+      <nav class="shared-settings" aria-label="工作台设置"><button data-nav="settings" title="设置"><i data-icon="settings"></i><span class="rail-name">设置</span></button></nav>
+      <div class="updates-controls"><button id="background-corner" class="background-corner" popovertarget="background-popover" aria-controls="background-popover" aria-haspopup="dialog" aria-expanded="false" aria-label="通知"><span class="background-dot" aria-hidden="true"></span><span id="background-summary" role="status" aria-live="polite" aria-atomic="true">通知</span></button><button id="update-check" class="update-check" title="检查更新"><small id="update-current"></small><span id="update-check-label">检查更新</span></button></div>
       <div class="local" title="本机工作区"><span></span>本机</div>
     </aside>
     <main>
@@ -43,7 +67,48 @@
         <h1 id="screen-title">工作台</h1>
         <div class="tools" id="header-tools"></div>
       </header>
-      <section id="home" class="screen"><div id="overview"></div></section>
+      <section id="settings" class="screen" hidden><div id="preferences"></div></section>
+      <section id="home" class="screen"><div id="today-action"></div><div id="overview"></div></section>
+      <dialog id="evidence-editor" aria-labelledby="evidence-heading">
+        <form id="evidence-form">
+          <div class="ev-head"><strong>补充记录</strong><button type="button" class="outline" data-ev-close>取消</button></div>
+          <h2 id="evidence-heading"></h2><p id="evidence-quote"></p>
+          <label>实测结果<textarea name="test" maxlength="2000" rows="3" placeholder="实际跑了几次？在哪一步中断？"></textarea></label>
+          <label>素材或来源<textarea name="material" maxlength="2000" rows="2" placeholder="粘贴链接、文件位置或摘录"></textarea></label>
+          <div id="evidence-related"></div>
+          <div class="ev-footer"><span role="status" id="evidence-status"></span><button class="primary" type="submit">保存记录</button></div>
+        </form>
+      </dialog>
+      <section id="radar" class="screen" hidden><div id="radar-root"></div>
+        <dialog id="rd-opportunity-dialog" aria-labelledby="rd-opportunity-title"><form method="dialog"><button class="outline">关闭</button></form><h2 id="rd-opportunity-title"></h2><div class="fx-dialog-body"></div></dialog>
+        <dialog id="rd-cover-dialog" aria-labelledby="rd-cover-title">
+          <form method="dialog"><strong id="rd-cover-title"></strong><button aria-label="关闭封面预览">关闭</button></form>
+          <img alt=""><button data-rd="openwork">打开原视频 ↗</button>
+        </dialog>
+      </section>
+      <section id="radarstd" class="screen" hidden><div id="radarstd-root"></div></section>
+      <section id="benchmarks" class="screen" hidden>
+        <div id="benchmark-status" role="status" aria-live="polite"></div>
+        <dialog id="benchmark-add-dialog" class="radar-dialog radar-add">
+          <h2>添加博主</h2>
+          <p>选平台，输入抖音号、主页链接或整段分享口令。添加后会自动读取一次主页。</p>
+          <form id="benchmark-form">
+          <label for="benchmark-url">博主主页</label>
+          <div><select id="benchmark-platform" aria-label="平台"></select><input id="benchmark-url" type="text" required maxlength="3000" placeholder="输入抖音号、主页链接或整段分享口令"><button class="primary">添加并读取</button></div>
+          </form>
+          <p id="benchmark-add-error" class="radar-add-error" role="alert"></p>
+          <button id="benchmark-pick-douyin" type="button" class="outline" hidden>在抖音搜索中选取博主</button>
+          <div class="radar-dialog-actions"><button type="button" class="outline" data-add-close>关闭</button></div>
+        </dialog>
+        <div class="benchmark-layout">
+          <aside class="benchmark-profiles"><header class="benchmark-sidebar-heading"><h2>跟踪博主</h2><span id="radar-summary" class="radar-summary"></span><button class="outline" id="radar-batch-tag" data-benchmark="batchtag">AI 批量打标</button><button class="primary" id="radar-add-open" type="button">+ 添加博主</button></header>
+            <div class="creator-command"><nav class="rd-seg" aria-label="博主视图"><button data-creator-view="recent">最近更新</button><button data-creator-view="focus">重点关注</button><button data-creator-view="all">全部博主</button></nav><select id="creator-period" aria-label="更新时间"><option value="24">近 24 小时</option><option value="168">近 7 天</option></select><input id="creator-search" type="search" aria-label="搜索博主" placeholder="搜索博主、账号或作品"></div>
+            <div class="prod-profile-filters"><select id="benchmark-scope" aria-label="跟踪平台"><option value="">全部平台</option></select><select id="benchmark-track" aria-label="赛道标签"><option value="">全部赛道</option></select><select id="benchmark-fans" aria-label="粉丝数量"><option value="">全部粉丝量</option><option value="0">不足 1 万</option><option value="1">1 万至不足 10 万</option><option value="2">10 万至不足 100 万</option><option value="3">100 万及以上</option><option value="unknown">粉丝量未知</option></select><select id="benchmark-relevance" aria-label="作品相关性"><option value="">全部相关性</option><option value="高">高相关</option><option value="中">中相关</option><option value="低">低相关</option><option value="unknown">未标记相关性</option></select></div><button class="outline" id="benchmark-reset" hidden>清除筛选</button><div id="benchmark-profiles"></div><footer class="creator-pager"><output id="creator-count"></output><label>每页 <select id="creator-size"><option>12</option><option>24</option><option>48</option></select> 位</label><button id="creator-prev" class="outline">上一页</button><label>第 <input id="creator-page" type="number" aria-label="跳到第几页" min="1" value="1"> / <span id="creator-pages">1</span> 页</label><button id="creator-next" class="outline">下一页</button></footer></aside>
+          <div class="benchmark-library"><div id="benchmark-heading"></div><div class="prod-filters"><input id="benchmark-filter" aria-label="筛选作品" placeholder="筛选作品"><select id="benchmark-sort" aria-label="排序"><option value="latest">最新发布</option><option value="mult">爆款倍数</option><option value="engagement">互动量降序</option></select></div><div id="benchmark-works"></div></div>
+        </div>
+      </section>
+      <section id="production-flow" class="screen" hidden><div id="otherView" class="flow-view"></div></section>
+      <dialog id="production-modal"><header><h2 id="modalTitle"></h2><button id="prod-close" aria-label="关闭">×</button></header><div id="modalBody"></div></dialog>
       <section id="data" class="screen" hidden><div id="analytics"></div></section>
       <section id="write" class="screen" hidden>
         <aside class="drafts">
@@ -55,8 +120,9 @@
           <div class="tabs" aria-label="创作形式">
             <button data-action="format" data-id="article">转为图文稿</button
             ><button data-action="format" data-id="video">转为视频稿</button
-            ><button data-action="project-info">作品资料</button
-            ><button data-action="projects">导入项目</button>
+            ><button data-action="project-info" title="记录创作想法、参考链接，保存或恢复稿件版本">创作备注与版本</button
+            ><button data-action="projects" title="先选择项目文件夹，再选择文稿或视频">导入项目</button>
+            <button data-action="publish-import" title="选择 publish.json，一次导入视频、封面和各平台文案" hidden>导入视频发布包</button><button data-action="publish-export" title="将视频、封面和各平台文案导出为可再次导入的发布包" hidden>导出视频发布包</button>
           </div>
           <div id="video-panel" hidden>
             <button id="video-drop" data-action="videos">
@@ -125,17 +191,23 @@
                 maxlength="150000"
               ></textarea>
               <div id="variant-video" hidden>
+                <label class="form-row">本视频的平台版本<select id="variant-clip" aria-label="平台视频版本"></select></label>
+                <button data-action="variant-import-video">导入平台版本</button>
+                <p id="variant-mapped-cover-status" class="hint"></p><button id="variant-reset-covers" hidden>该平台封面改用工作室</button>
                 <input id="variant-tags" placeholder="话题沿用通用设置" aria-label="平台专用话题" maxlength="1000">
                 <label class="form-row">单封面入口<select id="variant-cover"><option value="">按平台选用</option><option value="wide">优先横版</option><option value="portrait">优先竖版</option></select></label>
               </div>
             </details>
             <h2>发布时间</h2>
             <div class="seg">
-              <button id="now" class="selected">立即</button><button id="later">定时</button>
+              <button id="now" class="selected">立即</button><button id="later">安排时间</button>
             </div>
-            <input type="datetime-local" id="due" aria-label="本地发布时间" hidden />
+            <input type="datetime-local" id="due" aria-label="计划时间（所选时区）" hidden />
+            <label id="schedule-kind-row" class="form-row" hidden>安排方式<select id="schedule-kind"><option value="local">本机到点执行 / 网页提醒</option><option value="platform">平台定时（视频）</option></select></label>
+            <label id="schedule-zone-row" class="form-row" hidden>时间所属时区<input id="schedule-zone" list="schedule-zones" aria-label="排期时区" placeholder="Asia/Shanghai"></label>
+            <datalist id="schedule-zones"><option value="Asia/Shanghai"><option value="America/Denver"><option value="America/Los_Angeles"><option value="America/New_York"><option value="Europe/London"><option value="UTC"></datalist>
             <p id="schedule-note" class="hint" hidden>
-              请在到点时保持工作台运行。网页账号到点后进入待操作。
+              本机模式需保持工作台运行；平台模式会提前带入，仍需在平台核对并最终提交。
             </p>
           </div>
           </div>
@@ -152,8 +224,9 @@
       <section id="queue" class="screen" hidden>
         <div class="queue-top">
           <div id="queue-filters" class="tabs"></div>
+          <div class="queue-search-tools"><label class="q-search"><i data-icon="search"></i><input id="queue-search" aria-label="搜索发布任务" placeholder="搜索标题或账号"></label><select id="queue-platform" aria-label="队列平台"><option value="">全部平台</option></select></div>
           <div id="queue-view" class="seg" role="group" aria-label="队列视图">
-            <button data-cal="view" data-key="list"><i data-icon="list"></i>列表</button><button data-cal="view" data-key="calendar"><i data-icon="calendar-days"></i>日历</button>
+            <button data-cal="view" data-key="list"><i data-icon="list"></i>任务表</button><button data-cal="view" data-key="calendar"><i data-icon="calendar-days"></i>日历</button>
           </div>
         </div>
         <div class="queue-content">
@@ -166,10 +239,17 @@
         <div class="accounts-layout">
           <aside class="account-directory" aria-label="账号列表与工具">
             <div class="account-filters" id="account-filters">
-              <input id="account-search" type="search" placeholder="搜索账号或标识" aria-label="搜索账号" />
+              <input id="account-search" type="search" placeholder="搜索账号、标识或标签" aria-label="搜索账号" />
               <select id="account-platform" aria-label="平台筛选"></select>
-              <select id="account-group" aria-label="账号分组"></select>
+              <select id="account-group" aria-label="账号标签"></select>
             </div>
+            <details id="account-health-controls">
+              <summary>登录检查</summary>
+              <label><input id="health-startup" type="checkbox">启动时自动检查</label>
+              <p id="health-progress" role="status"></p>
+              <button id="health-run" class="outline" disabled>重新检查账号</button>
+              <button id="health-cancel" hidden>停止检查</button>
+            </details>
             <div id="account-list"></div>
             <div id="account-session"></div>
           </aside>
@@ -178,6 +258,23 @@
         </div>
       </section>
     </main>
+    <section id="background-popover" class="background-popover" popover="auto" role="dialog" aria-labelledby="background-panel-title">
+      <div class="background-panel-head">
+        <h2 id="background-panel-title">通知</h2>
+        <button id="background-read-all" class="outline" disabled>一键已读</button>
+        <button class="icon" popovertarget="background-popover" popovertargetaction="hide" aria-label="关闭通知面板"><i data-icon="x" aria-hidden="true"></i></button>
+      </div>
+      <div id="background-filters" role="group" aria-label="筛选通知">
+        <button data-open-tasks="all">未读</button>
+        <button data-open-tasks="account">账号核对</button>
+        <button data-open-tasks="running">进行中 <span data-task-count="running">0</span></button>
+        <button data-open-tasks="failed">失败 <span data-task-count="failed">0</span></button>
+        <button data-open-tasks="done">已完成</button>
+        <button data-open-tasks="read">已读</button>
+      </div>
+      <div id="background-status" class="background-status" role="list"></div>
+      <button id="notification-accounts" data-action="health-settings" hidden>查看账号登录状态</button>
+    </section>
     <dialog id="dialog"><div id="dialog-inner"></div></dialog>
     <dialog id="updates-dialog" aria-labelledby="updates-title">
       <div class="modal-head"><h2 id="updates-title">软件更新</h2><button id="updates-close" class="icon" aria-label="关闭更新窗口">×</button></div>
@@ -191,12 +288,47 @@
     <script src="workspace.js"></script>
     <script src="visuals.js"></script>
     <script src="desk.js"></script>
+    <script src="queue-workbench.js"></script>
     <script src="analytics.js"></script>
     <script src="composer.js"></script>
+    <script src="compose-workbench.js"></script>
+    <script src="article-media.js"></script>
     <script src="rules.js"></script>
     <script src="precheck.js"></script>
     <script src="calendar-data.js"></script>
     <script src="calendar.js"></script>
+    <script src="background-status.js"></script>
+    <script src="preferences.js"></script>
+    <script src="review-format.js"></script>
+    <script src="content-reviews.js"></script>
+    <script src="data-trend.js"></script>
+    <script src="data-workbench.js"></script>
+    <script src="benchmarks.js"></script>
+    <script src="radar.js"></script>
+    <script src="radar-follow.js"></script>
+    <script src="daily-desk.js"></script>
+    <script src="radar-opportunity.js"></script>
+    <script src="profile-image.js"></script>
+    <script src="position-profile.js"></script>
+    <script src="radar-standard.js"></script>
+    <script src="production/yimucraft/canvas-edges.js"></script>
+    <script src="production/yimucraft/canvas-navigator.js"></script>
+    <script src="production/bridge.js"></script>
+    <script src="production/reference-analysis.js"></script>
+    <script src="production/node-review.js"></script>
+    <script src="production/free-map.js"></script>
+    <script src="production/remix-canvas.js"></script>
+    <script src="production/paragraph-writer.js"></script>
+    <link rel="stylesheet" href="production/framework-workbench.css">
+    <link rel="stylesheet" href="production/linked-receipts.css">
+    <script src="production/material-groups.js"></script>
+    <script src="production/material-board.js"></script>
+    <script src="production/material-shelf.js"></script>
+    <script src="production/original-framework.js"></script>
+    <script src="production/topic-flow.js"></script>
+    <script src="production/settings.js"></script>
+
+
     <script src="app.js"></script>
     <script src="updates.js"></script>
   </body>

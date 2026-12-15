@@ -1,3 +1,9 @@
+i[data-icon='sliders-horizontal'] {
+  mask-image: url('../node_modules/lucide-static/icons/sliders-horizontal.svg');
+}
+i[data-icon='radar'] {
+  mask-image: url('../node_modules/lucide-static/icons/radar.svg');
+}
 i[data-icon='square-pen'] {
   mask-image: url('../node_modules/lucide-static/icons/square-pen.svg');
 }
@@ -22,6 +28,9 @@ i[data-icon='radio'] {
 i[data-icon='file-input'] {
   mask-image: url('../node_modules/lucide-static/icons/file-input.svg');
 }
+i[data-icon='upload'] {
+  mask-image: url('../node_modules/lucide-static/icons/upload.svg');
+}
 i[data-icon='files'] {
   mask-image: url('../node_modules/lucide-static/icons/files.svg');
 }
@@ -30,6 +39,12 @@ i[data-icon='x'] {
 }
 i[data-icon='arrow-up-right'] {
   mask-image: url('../node_modules/lucide-static/icons/arrow-up-right.svg');
+}
+i[data-icon='arrow-left'] {
+  mask-image: url('../node_modules/lucide-static/icons/arrow-left.svg');
+}
+i[data-icon='layout-grid'] {
+  mask-image: url('../node_modules/lucide-static/icons/layout-grid.svg');
 }
 i[data-icon='copy'] {
   mask-image: url('../node_modules/lucide-static/icons/copy.svg');
@@ -83,6 +98,7 @@ i[data-icon='image'] {
   mask-image: url('../node_modules/lucide-static/icons/image.svg');
 }
 i[data-icon='share-2'] { mask-image: url('../node_modules/lucide-static/icons/share-2.svg'); }
+i[data-icon='settings'] { mask-image: url('../node_modules/lucide-static/icons/settings.svg'); }
 i[data-icon='bookmark'] { mask-image: url('../node_modules/lucide-static/icons/bookmark.svg'); }
 i[data-icon='calendar-days'] {
   mask-image: url('../node_modules/lucide-static/icons/calendar-days.svg');
@@ -96,3 +112,17 @@ i[data-icon='circle-alert'] {
 i[data-icon='flag'] {
   mask-image: url('../node_modules/lucide-static/icons/flag.svg');
 }
+i[data-icon='graphic-workbench'] { mask-image: url('integrations/graphic-workbench.svg'); }
+i[data-icon='search'] { mask-image: url('../node_modules/lucide-static/icons/search.svg'); }
+i[data-icon='map-pin'] {
+  mask-image: url('../node_modules/lucide-static/icons/map-pin.svg');
+}
+i[data-icon='globe'] {
+  mask-image: url('../node_modules/lucide-static/icons/globe.svg');
+}
+
+i[data-icon='thumbs-up'] { mask-image: url('../node_modules/lucide-static/icons/thumbs-up.svg'); }
+
+i[data-icon='forward'] { mask-image: url('../node_modules/lucide-static/icons/forward.svg'); }
+
+i[data-icon='external-link'] { mask-image: url('../node_modules/lucide-static/icons/external-link.svg'); }

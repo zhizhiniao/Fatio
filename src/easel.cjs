@@ -55,22 +55,12 @@ function project(root, key) {
   return { key, title: String(manifest.title || meta.title || key), items }
 }
 function projects(root) {
-  if (!fs.existsSync(root)) throw Error('未找到 Easel outputs 目录')
+  if (!fs.existsSync(root)) throw Error('未找到项目目录')
   return fs
     .readdirSync(root, { withFileTypes: true })
     .filter((e) => e.isDirectory() && !/^[._]/.test(e.name) && e.name.toLowerCase() !== 'analytics')
-    .map((e) => {
-      try {
-        const p = project(root, e.name)
-        return {
-          key: p.key,
-          title: p.title,
-          items: p.items.filter((i) => text.test(i.name) || video.test(i.name)).map((i) => i.name)
-        }
-      } catch (error) {
-        return { key: e.name, title: e.name, items: [], error: error.message }
-      }
-    })
+    .sort((a, b) => a.name.localeCompare(b.name, 'zh-CN', { numeric: true }))
+    .map((e) => ({ key: e.name, title: e.name }))
 }
 async function importProject(store, root, key, item, media) {
   const p = project(root, key),

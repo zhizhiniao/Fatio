@@ -60,8 +60,8 @@ function writeVideo(file, n = 1) {
   bytes.write('ftyp', 4)
   fs.writeFileSync(file, bytes)
 }
-test('catalog has separate post/video routes for twelve platforms', () => {
-  assert.equal(Object.keys(publicCatalog()).length, 12)
+test('catalog has separate post/video routes including the YouTube video adapter', () => {
+  assert.equal(Object.keys(publicCatalog()).length, 14)
   for (const p of ['douyin', 'kuaishou', 'tiktok', 'bilibili'])
     assert.match(platforms[p].video, /^https:/)
   assert.equal(platforms.tiktok.article, undefined)
@@ -193,7 +193,7 @@ test('Easel honors deliverable order, exports a new project, excludes system fol
     path.join(p, '.easel.json'),
     JSON.stringify({ title: '标题', deliverables: ['不存在.md', '稿.md'] })
   )
-  assert.equal(easel.projects(root).length, 1)
+  assert.deepEqual(easel.projects(root), [{ key: '正式项目', title: '正式项目' }])
   assert.throws(() => easel.project(root, '_login'))
   const d = await easel.importProject(s, root, '正式项目', '稿.md', { images: () => [] })
   assert.equal(d.body, '文字')
@@ -203,6 +203,7 @@ test('Easel honors deliverable order, exports a new project, excludes system fol
   fs.renameSync(path.join(root, key), path.join(root, key.replace(/^Fatio-/, 'JAStudio-')))
   await assert.rejects(easel.exportProject(s, root, d.id, root), /已存在/)
   fs.writeFileSync(path.join(p, '.easel.json'), JSON.stringify({ deliverables: ['../秘密.md'] }))
+  assert.deepEqual(easel.projects(root), [{ key: '正式项目', title: '正式项目' }, { key: path.basename(key.replace(/^Fatio-/, 'JAStudio-')), title: path.basename(key.replace(/^Fatio-/, 'JAStudio-')) }].sort((a, b) => a.key.localeCompare(b.key, 'zh-CN', { numeric: true })))
   assert.throws(() => easel.project(root, '正式项目'), /无效|越界/)
 })
 function hubFixture(t) {

@@ -173,8 +173,13 @@ class Library {
         !(a.platform === 'x' && String(a.remoteId) === profile.uid))
     )
       return false
-    const old = this.db.prepare('SELECT uid FROM official_profiles WHERE accountId=?').get(id)
+    const old = this.db.prepare('SELECT uid,name,handle FROM official_profiles WHERE accountId=?').get(id)
     if (old && old.uid !== profile.uid) return false
+    // Studio sometimes returns only the channel ID during identity checks.
+    if (old && a.platform === 'youtube') profile = {...profile,
+      name:profile.name===profile.uid ? old.name||profile.name : profile.name,
+      handle:!profile.handle||profile.handle===profile.uid ? old.handle||profile.handle : profile.handle}
+
     this.db
       .prepare(
         'INSERT INTO official_profiles VALUES(?,?,?,?,?,?) ON CONFLICT(accountId) DO UPDATE SET handle=excluded.handle,name=excluded.name,followers=COALESCE(excluded.followers,official_profiles.followers),checked=excluded.checked'
@@ -326,8 +331,10 @@ class Library {
       const prior = this.db.prepare('SELECT id FROM native_works WHERE jobId=?').get(jobId)
       if (prior && prior.id !== workId) throw Error('任务已绑定另一作品')
       const candidate = this.db
-        .prepare('SELECT itemId FROM receipt_candidates WHERE jobId=?')
+        .prepare('SELECT itemId,uid FROM receipt_candidates WHERE jobId=?')
         .get(jobId)
+      if (source === '官方后台自动核对' && (!candidate || candidate.uid !== this.binding(job.accountId)?.uid))
+        throw Error('缺少本任务的官方窗口回执，请本人核对后关联')
       if (candidate && candidate.itemId !== work.itemId)
         throw Error('作品 ID 与本任务官方窗口回执冲突，请核对原作。')
       if (
@@ -340,8 +347,7 @@ class Library {
         .prepare('UPDATE native_works SET jobId=?,linkSource=? WHERE id=?')
         .run(jobId, candidate ? '投稿窗口回执已核对' : source, workId)
       this.updateJob(jobId, work.status, work.url)
-      const evidence = candidate ? '窗口投稿回执与本人作品匹配' :
-        source === '官方后台自动核对' ? '已从本账号后台核对作品、发布时间和任务文案' : '本人指定关联，作者与指标已核对'
+      const evidence = candidate ? '窗口投稿回执与本人作品匹配' : '本人指定关联，作者与指标已核对'
       this.db
         .prepare('UPDATE jobs SET note=? WHERE id=?')
         .run(evidence + ' · ' + work.status, jobId)
@@ -394,7 +400,7 @@ class Library {
   works(accountId) {
     const rows = this.db
       .prepare(
-        "SELECT w.*,j.draftId,j.videoId,COALESCE(d.projectId,d.id) AS projectId,COALESCE(NULLIF(n.name,''),NULLIF(o.name,''),a.name) AS account,s.metrics,p.image AS cover FROM native_works w JOIN accounts a ON a.id=w.accountId LEFT JOIN native_sessions n ON n.accountId=a.id LEFT JOIN official_profiles o ON o.accountId=a.id LEFT JOIN pictures p ON p.id='cover:'||w.accountId||':'||w.itemId LEFT JOIN jobs j ON j.id=w.jobId LEFT JOIN drafts d ON d.id=j.draftId LEFT JOIN native_samples s ON s.workId=w.id AND s.time=(SELECT MAX(z.time) FROM native_samples z WHERE z.workId=w.id) " +
+        "SELECT w.*,j.draftId,j.videoId,j.baseVideoId,j.videoBatchId,COALESCE(d.projectId,d.id) AS projectId,COALESCE(NULLIF(n.name,''),NULLIF(o.name,''),a.name) AS account,s.metrics,p.image AS cover FROM native_works w JOIN accounts a ON a.id=w.accountId LEFT JOIN native_sessions n ON n.accountId=a.id LEFT JOIN official_profiles o ON o.accountId=a.id LEFT JOIN pictures p ON p.id='cover:'||w.accountId||':'||w.itemId LEFT JOIN jobs j ON j.id=w.jobId LEFT JOIN drafts d ON d.id=j.draftId LEFT JOIN native_samples s ON s.workId=w.id AND s.time=(SELECT MAX(z.time) FROM native_samples z WHERE z.workId=w.id) " +
           (accountId ? 'WHERE w.accountId=? ' : '') +
           'ORDER BY w.seen DESC,w.itemId'
       )
@@ -402,6 +408,7 @@ class Library {
     return rows.map((r) => ({
       ...r,
       ...JSON.parse(r.metrics || '{}'),
+      baseVideoId: r.baseVideoId, videoBatchId: r.videoBatchId,
       platformLabel: platforms[r.platform]?.label || r.platform
     }))
   }

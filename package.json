@@ -1,7 +1,7 @@
 {
   "name": "fatio",
   "productName": "发条 Fatio",
-  "version": "1.12.3",
+  "version": "1.19.0",
   "private": true,
   "license": "AGPL-3.0-or-later",
   "main": "src/main.cjs",
@@ -9,11 +9,12 @@
     "start": "electron .",
     "build:windows": "node build/windows.cjs",
     "test": "node --test test/*.test.cjs",
-    "test:ui": "node test/ui.cjs && node test/workspace-ui.cjs && node test/native-ui.cjs && node test/platform-ui.cjs && node test/visual-ui.cjs && node test/creator-ui.cjs && node test/weixin-ui.cjs && node test/authoring-ui.cjs && node test/video-batch-ui.cjs",
+    "test:ui": "node test/ui.cjs && node test/workspace-ui.cjs && node test/native-ui.cjs && node test/platform-ui.cjs && node test/visual-ui.cjs && node test/creator-ui.cjs && node test/weixin-ui.cjs && node test/authoring-ui.cjs && node test/video-batch-ui.cjs && node test/reference-toolbar-ui.cjs",
     "build:channels": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File build/channels-host.ps1",
     "build:brand": "node build/brand.cjs",
     "test:brand": "node test/brand-ui.cjs",
     "test:release": "node test/release-ui.cjs",
+    "test:navigation": "node test/navigation-ui.cjs",
     "test:updates": "node test/updates-ui.cjs"
   },
   "dependencies": {
